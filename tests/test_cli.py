@@ -84,6 +84,65 @@ class CliTest(unittest.TestCase):
         self.cli("events", "--consumer", "reader", "--ack", last, "--after", str(2**63), code=2)
         self.assertEqual(self.cli("events", "--consumer", "reader"), events[1:])
 
+    def test_block_snapshot_is_scoped_read_only_and_bounded(self):
+        identity = self.cli("status", "--board-identity")
+        empty = self.cli("board", "--json")
+        self.assertEqual(empty["key"], identity["key"])
+        self.assertEqual((empty["total"], empty["tasks"]), (0, []))
+        with Database(self.repo) as db:
+            for i in range(99):
+                db.add(f"任务 {i}")
+            db.add("审核候选")
+            db.add("测试\033]0;title\007", brief="一\n二\u202e" + "文" * 500)
+            db.conn.execute("UPDATE tasks SET state='blocked', blocked_from_state='preparing', "
+                            "blocked_reason=? WHERE task_id='T-099'",
+                            ('rebase_conflict ["src/列表.swift","b"] 副本 /tmp/private',))
+            db.conn.execute("UPDATE tasks SET state='ready_to_merge', candidate_key='sha' "
+                            "WHERE task_id IN ('T-100', 'T-101')")
+            db.conn.execute("INSERT INTO merge_ops VALUES ('private-op','T-100','sha','secret','main','queued')")
+            before = db.conn.execute("PRAGMA data_version").fetchone()[0]
+            snap = self.cli("board", "--json", "--once", role="lead")
+            self.assertEqual(db.conn.execute("PRAGMA data_version").fetchone()[0], before)
+            self.assertEqual(snap["seq"], db.wait_events()[-1]["seq"])
+        self.assertEqual((snap["total"], len(snap["tasks"])), (101, 100))
+        pending, queued = snap["tasks"][:2]
+        self.assertEqual((pending["id"], pending["label"], pending["attention"]), ("T-101", "待确认", True))
+        self.assertEqual((queued["state"], queued["attention"]), ("merge_queued", False))
+        self.assertEqual(snap["tasks"][2]["reason"], "列表.swift ×2")
+        self.assertNotIn("/tmp/private", str(snap))
+        self.assertTrue(pending["title"].isprintable() and pending["brief"].isprintable())
+        self.assertEqual(len(pending["brief"]), 320)
+        self.assertEqual(set(pending), {"id", "title", "state", "attention", "reason", "label", "brief", "time"})
+        self.assertNotIn("private-op", str(snap))
+        self.assertNotIn(str(self.repo), str(snap))
+        for option in ("--plain", "--osc-status", "--panel=tasks"):
+            self.cli("board", "--json", option, code=2)
+
+    def test_restored_panel_scopes_root_and_requires_human_interactive_mode(self):
+        parser = cli.build_parser()
+        root = os.environ["REX_FLOW_STATE_DIR"]
+        command = ["--repo", str(self.repo), "board", "--panel", "arch", "--workspace-root"]
+        with patch("rex_flow.board.run") as run_board:
+            for extra in (["relative"], [str(self.root / "other")], [root, "--once"],
+                          [root, "--plain"], [root, "--json"], [root, "--panel", "all"]):
+                with self.subTest(extra=extra), self.assertRaises(cli.UsageError):
+                    cli.run(parser.parse_args(command + extra))
+            args = parser.parse_args(command + [root])
+            for env in (dict(REX_FLOW_ROLE="lead"), dict(REX_FLOW_ATTEMPT_TOKEN="worker"),
+                        dict(REX_FLOW_ROLE="coder", REX_FLOW_ATTEMPT_TOKEN="worker")):
+                with patch.dict(os.environ, env), self.assertRaises(PermissionError):
+                    cli.run(args)
+            run_board.assert_not_called()
+            del os.environ["REX_FLOW_STATE_DIR"]
+            def check_root(*args, **kwargs):
+                self.assertEqual(os.environ["REX_FLOW_STATE_DIR"], root)
+                raise RuntimeError("panel exit")
+            run_board.side_effect = check_root
+            with self.assertRaisesRegex(RuntimeError, "panel exit"):
+                cli.run(args)
+            run_board.assert_called_once_with(self.repo, panel="arch", workspace=True)
+            self.assertNotIn("REX_FLOW_STATE_DIR", os.environ)
+
     def test_workspace_validates_session_role_and_uses_main_checkout(self):
         command = ["--repo", str(self.repo), "workspace", "--session-id", "session:demo"]
         parser = cli.build_parser()
@@ -225,6 +284,7 @@ class CliTest(unittest.TestCase):
             wt, attempt = self.start_coder(db, tid)
             worker = dict(role="coder", token=attempt["token"], cwd=wt)
             self.assertEqual(self.cli("status", **worker), [db.task(tid)])
+            self.cli("board", "--json", **worker, code=3)
             self.assertEqual(self.cli("show", tid, **worker), db.task(tid))
             self.cli("show", other, code=3, **worker)
             events = self.cli("events", **worker)

@@ -156,20 +156,15 @@ def _human_reason(task, width=40, *, compact=False):
     kind, _, detail = reason.partition(" ")
     suffix = ""
     if kind == "rebase_conflict":
-        # The JSON array may be followed by the retained worktree location.
-        try:
-            paths, _ = json.JSONDecoder().raw_decode(detail.lstrip())
-        except (ValueError, RecursionError):
-            paths = []
+        filename, count = board.conflict_file(detail)
         reason = "变基冲突"
-        if isinstance(paths, list) and paths and isinstance(paths[0], str):
-            filename = _text(Path(paths[0]).name)
-            if len(paths) > 1:
-                suffix = f" ×{len(paths)}" if compact else f" 等 {len(paths)} 个文件"
+        if filename:
+            if count > 1:
+                suffix = f" ×{count}" if compact else f" 等 {count} 个文件"
             prefix = reason + (": " if compact else "：")
             room = width - Text(prefix + suffix).cell_len
             if room < 5:
-                prefix, suffix = "", f" ×{len(paths)}"
+                prefix, suffix = "", f" ×{count}"
                 room = width - Text(suffix).cell_len
             if Text(filename).cell_len > room:
                 filename = "…" + split_text(filename, Text(filename).cell_len - room + 1)[1].lstrip()
@@ -1024,11 +1019,13 @@ class BoardApp(App):
           for n, (key, (label, _)) in enumerate(STATIONS.items(), 1)),
     ]
 
-    def __init__(self, repo, conn=None, config=None, directory=None, publisher=None, *, panel="all"):
+    def __init__(self, repo, conn=None, config=None, directory=None, publisher=None, *, panel="all",
+                 workspace=False):
         super().__init__()
         if panel not in PANEL_NAMES:
             raise ValueError("未知的看板面板")
         self.panel = panel
+        self.workspace = workspace
         self.has_composer = panel in {"all", "composer"}
         self.has_pipeline = panel in {"all", "arch"}
         self.has_tasks = panel in {"all", "tasks"}
@@ -1265,6 +1262,21 @@ class BoardApp(App):
         if self.has_pipeline:
             self.set_interval(board.POLL_SECONDS, self._poll_head)
             self.call_after_refresh(self._poll_head)
+        if self.workspace and self.panel == "arch" and not self.readonly:
+            self._check_listener()
+            self.set_interval(15, self._check_listener)
+
+    def _check_listener(self):
+        if self.lead_badge != "离线":
+            return
+        def recover():
+            try:
+                lead.recover_listener(self.config["main_repo"], self.directory)
+            except (OSError, ValueError, sqlite3.Error, KeyError, TypeError):
+                # Rex can restore the Agent after the board. Keep the offline
+                # badge visible and retry later, without blocking user input.
+                pass
+        self.run_worker(recover, thread=True, group="listener", exclusive=True)
 
     def on_unmount(self):
         if self.own_connection and self.conn is not None:
@@ -2313,6 +2325,6 @@ class BoardApp(App):
         title.focus()
 
 
-def run_gui(repo, conn, config, directory, publisher, *, panel="all"):
-    BoardApp(repo, conn, config, directory, publisher, panel=panel).run()
+def run_gui(repo, conn, config, directory, publisher, *, panel="all", workspace=False):
+    BoardApp(repo, conn, config, directory, publisher, panel=panel, workspace=workspace).run()
 

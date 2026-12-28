@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+import re
 import shutil
 
 from .config import state_root
@@ -10,6 +11,7 @@ from .rex_bridge import RexError, _cwd, _entries
 from .wrapper import trusted_path
 
 AGENTS = ("agy", "codex", "claude")
+_UUID = re.compile(r"[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}")
 
 
 def _id(value, prefix):
@@ -28,7 +30,8 @@ def locate(bridge, sid, bid):
     if view.get("session_id") != sid or len(matches) != 1:
         raise RexError("目标窗格不在指定分组")
     win, block = matches[0]
-    host = bridge.whoami().get("host_id")
+    server = bridge.whoami()
+    host = server.get("host_id")
     if not host or block.get("host_id") != host:
         raise RexError("仅能绑定本机对话")
     process = bridge.block_process(sid, bid).get("foreground") or {}
@@ -40,7 +43,7 @@ def locate(bridge, sid, bid):
     focused = (not view.get("active_window_id") or not win.get("focused_block_id")
                or (view["active_window_id"] == win.get("window_id")
                    and win["focused_block_id"] == bid))
-    return win, block, process, cwd, focused
+    return win, block, process, cwd, focused, server.get("instance_id")
 
 
 def _agent(process):
@@ -68,8 +71,39 @@ def selectable(process):
         return False
 
 
+def _conversation(bridge, target, process):
+    """Pin only an explicit thread UUID. Resume argv and env can contain secrets."""
+    try:
+        result = bridge.block_resume(target["session_id"], target["block_id"])
+    except (OSError, RexError):
+        return None  # A host without this API can still verify the original process.
+    records = [r for r in _entries(result, "records") if r.get("chosen") is True]
+    if len(records) != 1:
+        return None
+    record, agent = records[0], target["agent"]
+    owner, argv = record.get("owner"), record.get("command")
+    if (record.get("trusted") is not True or not isinstance(owner, dict)
+            or owner.get("pid") != target["pid"] or owner.get("name") != process.get("name")
+            or record.get("cwd") != target["cwd"]
+            or not isinstance(argv, list) or len(argv) < 2 or not all(isinstance(a, str) for a in argv)
+            or argv[0] not in (agent, target["path"])):
+        return None
+    flag = {"codex": "resume", "claude": "--resume", "agy": "--conversation"}[agent]
+    if argv[1] == flag and len(argv) >= 3:
+        thread, rest = argv[2], argv[3:]
+    elif flag.startswith("--") and argv[1].startswith(flag + "="):
+        thread, rest = argv[1].split("=", 1)[1], argv[2:]
+    else:
+        return None
+    if (not _UUID.fullmatch(thread) or any(arg.split("=", 1)[0] in
+            {"--resume", "--conversation", "--continue", "--last", "--fork-session",
+             "--session-id", "-r", "-c", "resume"} for arg in rest)):
+        return None
+    return digest([agent, thread.lower()])
+
+
 def inspect(bridge, sid, bid):
-    win, block, process, cwd, focused = locate(bridge, sid, bid)
+    win, block, process, cwd, focused, instance = locate(bridge, sid, bid)
     pid = process.get("pid")
     if (type(pid) is not int or pid <= 0 or cwd.is_relative_to(state_root())
             or str(win.get("label", "")).startswith("↪ ") or str(block.get("label", "")).startswith("↪ ")):
@@ -77,9 +111,15 @@ def inspect(bridge, sid, bid):
     agent = _agent(process)
     target = dict(session_id=sid, block_id=bid, window_id=_id(win.get("window_id"), "window"),
                   host_id=block["host_id"], pid=pid, path=process["path"], agent=agent, cwd=str(cwd))
+    if isinstance(instance, str) and instance:
+        target["instance_id"] = instance
+        if thread := _conversation(bridge, target, process):
+            target["conversation"] = thread
     records = _entries(bridge.block_status(sid, bid), "records")
+    apps = {"agy", "antigravity"} if agent == "agy" else {agent}
     owned = [r for r in records if (r.get("owner") or {}).get("pid") == pid
-             and (r.get("effective_app") or r.get("app")) == agent]
+             and (r.get("owner") or {}).get("name") == process.get("name")
+             and (r.get("effective_app") or r.get("app")) in apps]
     record = owned[0] if len(owned) == 1 else {}
     stamp = record.get("updated_at")
     state = "waiting"
@@ -90,10 +130,29 @@ def inspect(bridge, sid, bid):
     return target, state, stamp
 
 
-def check(bridge, target):
+def same_conversation(target, actual):
+    # The same pane and executable can host a completely different chat.
+    stable = {k: v for k, v in target.items() if k not in {"pid", "instance_id", "conversation"}}
+    if stable != {k: v for k, v in actual.items() if k not in {"pid", "instance_id", "conversation"}}:
+        return False
+    if target.get("conversation"):
+        return target["conversation"] == actual.get("conversation")
+    # A late first report may only be learned from the already verified process.
+    return (target["pid"] == actual["pid"] and
+            ("instance_id" not in target or target["instance_id"] == actual.get("instance_id")))
+
+
+def reconnect(bridge, target):
     actual, state, stamp = inspect(bridge, target["session_id"], target["block_id"])
-    if actual != target:
+    if not same_conversation(target, actual):
         raise RexError("Lead 的进程、目录或窗格已变化，请重新确认")
+    return actual, state, stamp
+
+
+def check(bridge, target):
+    actual, state, stamp = reconnect(bridge, target)
+    if actual != target:
+        raise RexError("Lead 正在切换进程，请等候身份核对")
     return state, stamp
 
 

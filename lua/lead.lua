@@ -49,9 +49,9 @@ return function(query, argv, remaining, pick, text)
         return query(d, "lead", "inspect", "--session-id", sid, "--lead-block", bid)
     end
 
-    local function select_project(d, info)
+    local function select_project(d, info, title)
         if info then
-            local which = pick(d, "绑定到哪个项目？", {
+            local which = pick(d, title or "绑定到哪个项目？", {
                 {id="here", title=text(info.repo, 180), subtitle=text(info.branch)},
                 {id="other", title="输入其他项目目录"},
             }, 5)
@@ -76,14 +76,26 @@ return function(query, argv, remaining, pick, text)
     local function open(d, ctx, mode, info)
         d.repo = info.repo
         if info.status == "offline" then
-            assert(rex.exec.start(argv(d, "lead", "listen"),
+            assert(rex.exec.start(argv(d, "lead", "listen", "--expect", info.generation),
                 {cwd=d.repo, detach=true, stdout=false, stderr=false}), "监听未启动，请重连")
         end
         return show(ctx, query(d, "lead", "open", "--mode", mode, "--expect", info.generation,
                                "--external-listener"))
     end
 
+    local function view(d, ctx, info)
+        info = select_project(d, info, "查看哪个项目？")
+        if not info then return end
+        assert(info.registered, "项目尚未初始化，无法只读查看")
+        d.repo = info.repo
+        local sid, name = ctx.session_id
+        if not sid then sid, name = group(d, true) end
+        if not sid and not name then return end
+        return show(ctx, query(d, "lead", "view", sid and "--session-id" or "--group", sid or name))
+    end
+
     local function enter(d, ctx, mode, manage)
+        if mode == "view" then return view(d, ctx, d.repo and query(d, "lead", "status")) end
         assert(mode == "board3" or mode == "lead3", "无效工作区布局")
         local info = d.repo and query(d, "lead", "status") or nil
         if info then d.repo = info.repo end
@@ -131,6 +143,7 @@ return function(query, argv, remaining, pick, text)
             return enter(d, ctx, mode, manage)
         end
         if op == "resume" then return open(d, ctx, mode, info) end
+        if op == "view" then return view(d, ctx, info) end
         if op == "resolve" then
             local answer = pick(d, "请先核对对话和草稿", {
                 {id="cancel", title="取消，保持暂停"}, {id="received", title="确认已收到，不再重发"},
@@ -167,13 +180,7 @@ return function(query, argv, remaining, pick, text)
             info = select_project(d, info)
             if not info then return end
             d.repo = info.repo
-            if op == "view" then
-                assert(info.registered, "项目尚未初始化，无法只读查看")
-                local sid, name = ctx.session_id
-                if not sid then sid, name = group(d, true) end
-                if not sid and not name then return end
-                return show(ctx, query(d, "lead", "view", sid and "--session-id" or "--group", sid or name))
-            elseif op == "global" then
+            if op == "global" then
                 selected = assert(info.shared, "请先绑定专用对话并将其设为全局候选")
                 args = {"use-global", "--confirm", selected.fingerprint}
             elseif op == "new" then
