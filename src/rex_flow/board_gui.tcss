@@ -1,0 +1,241 @@
+$board-base: #101419;
+$board-panel: #151b23;
+$board-card: #202b39;
+$board-edge: #36485f;
+$board-frame: #647895;
+$board-accent: #38bdf8;
+$board-ink: #e6edf3;
+$board-muted: #94a3b8;
+
+Screen {
+    background: $board-base;
+    color: $board-ink;
+    overflow: hidden;
+}
+Horizontal, #composer, #pipeline { height: auto; }
+Horizontal, Static { overflow-x: hidden; }
+Static { text-wrap: nowrap; text-overflow: ellipsis; }
+#header, #shortcuts, #tabs, #filters, #status, #detail-heading {
+    height: 1;
+    background: $board-panel;
+}
+#header { background: #111a2e; }
+#shortcuts { dock: bottom; text-align: center; color: $board-muted; }
+Button, Button.-active, Button:focus {
+    border: none;
+    height: 1;
+    min-width: 0;
+    padding: 0;
+    background: $board-card;
+    color: $board-muted;
+    text-style: none;
+}
+Button:focus, Button:hover { background: $board-edge; color: $board-ink; text-style: bold; }
+Button:focus { text-style: bold underline; }
+Button.chosen, #filters Button.chosen, #tabs Button.chosen { background: $board-accent; color: $board-base; text-style: bold; }
+#tabs Button, #filters Button { width: 1fr; }
+#tabs, #filters { background: $board-base; }
+#tabs #tab-overview, #filters #filter-all { margin-left: 0; }
+#tabs Button, #filters Button { margin-left: 1; }
+
+#composer, #detail {
+    padding: 0 1;
+    background: $board-panel;
+}
+.tall.split #composer, .panel-composer #composer { border: round $board-frame; }
+.tall.split #composer:focus-within, .panel-composer #composer:focus-within { border: round $board-accent; }
+.panel-composer.slim #composer, .panel-composer.tiny #composer { border: none; }
+#title, #command, #status, #form-hint { width: 1fr; height: 1; }
+#entry { background: $board-base; }
+#entry:focus-within { background: $board-card; }
+#prompt-mark { width: 2; color: $board-accent; text-style: bold; }
+#composer #title { scrollbar-size: 1 1; }
+#composer #title > .text-area--placeholder { color: $board-muted; }
+#tools { height: 1; }
+#composer Input, #composer TextArea {
+    border: none;
+    height: 1;
+    padding: 0;
+    background: $board-base;
+    color: $board-ink;
+}
+#composer Input:focus, #composer TextArea:focus { background: $board-card; }
+#composer Input > .input--placeholder { color: $board-muted; }
+#form-hint, #status { color: $board-muted; }
+#status { display: none; }
+#tools Button { width: auto; margin-left: 2; background: transparent; }
+#tools Button:hover, #tools Button:focus { color: $board-accent; text-style: underline; }
+.compact-tools #tools Button { margin-left: 1; width: 6; }
+.compact-tools #tools #newline-hint { width: 4; }
+#command-box { display: none; height: auto; }
+#command-help { height: 1; color: $board-muted; }
+#command-box Button { width: 1fr; }
+#command-box #apply-command, #command-box #cancel-command { width: 6; margin-left: 1; }
+#composer.editing-command #command-box { display: block; }
+#composer.editing-command #entry, #composer.editing-command #tools,
+#composer.editing-command #status { display: none; }
+#flow {
+    height: 7;
+    grid-size: 7 3;
+    grid-columns: 1fr 3 1fr 3 1fr 3 1fr;
+    grid-rows: 3 1 3;
+}
+.framed #flow { height: 9; grid-rows: 4 1 4; }
+.framed.tall #flow { height: 11; grid-rows: 5 1 5; }
+Station {
+    width: 1fr;
+    height: 1fr;
+    content-align: left middle;
+    border: round $board-frame;
+    background: $board-panel;
+    border-title-style: none;
+}
+Station.st-attention, TaskCard.st-attention { border-left: round #b58339; }
+Station.st-active { border-left: round #3385ac; }
+Station.st-error, TaskCard.st-error { border-left: round #ff8080; }
+Station.st-confirm, TaskCard.st-confirm { border-left: round #f59e0b; }
+Station.st-merged, TaskCard.st-merged { border-left: round #28ae65; }
+Station:hover, Station.chosen { background-tint: $board-accent 10%; }
+Station:focus { border: round $board-accent; background-tint: $board-accent 8%; }
+.compact-stations #flow Station { border-top: none; border-bottom: none; }
+.summary #flow Station { border-right: none; content-align: left top; }
+.link { color: #75b9e6; height: 1fr; content-align: left middle; text-overflow: clip; }
+TaskCard {
+    height: 4;
+    border: round $board-frame;
+    background: $board-panel;
+    border-title-style: none;
+}
+TaskCard:hover { background-tint: $board-accent 6%; }
+TaskCard.st-active { border-left: round $board-accent; }
+TaskCard.chosen { background: #1b3040; }
+TaskCard.cursor {
+    border-top: round $board-accent;
+    border-bottom: round $board-accent;
+    border-right: round $board-accent;
+}
+#tasks.dense TaskCard { height: 3; border-top: none; border-bottom: none; }
+/* The dedicated task view shares the overview's selection and detail pane. */
+.list-view #tasks TaskCard { height: 2; border: none; background: $board-base; }
+.one-line #tasks TaskCard { height: 1; }
+.list-view #tasks TaskCard.alternate { background: $board-panel; }
+.list-view #tasks TaskCard.chosen { background: #1b3040; }
+.list-view #tasks TaskCard.cursor { background: #203d54; }
+.list-view #filters { background: $board-panel; }
+.list-view #filters Button { background: transparent; }
+.list-view #filters Button:hover, .list-view #filters Button:focus { background: $board-edge; }
+.list-view #filters Button.chosen { background: $board-accent; color: $board-base; text-style: bold; }
+.list-view #filters Button.chosen:focus { text-style: bold underline; }
+#telemetry { height: 1; background: $board-panel; }
+#events { height: 3; color: $board-muted; padding-left: 1; }
+
+#workspace, #kanban, #tasks, #detail, #detail-scroll { height: 1fr; }
+#workspace { margin: 1 0; }
+#kanban { width: 1fr; }
+.split #kanban { width: 57%; min-width: 48; margin-right: 2; }
+#detail { width: 1fr; border: round $board-frame; }
+#detail:focus-within { border: round $board-accent; }
+.short.panel-all #detail, .tiny #detail { border-top: none; border-bottom: none; }
+#detail-heading { background: $board-card; }
+#detail-heading, #back { color: $board-accent; text-style: bold; }
+#back { width: 7; margin-right: 1; }
+#detail-heading, #detail-title { height: auto; }
+#detail-title { width: 1fr; text-wrap: wrap; text-overflow: fold; }
+#detail-body { text-wrap: wrap; text-overflow: fold; height: auto; }
+VerticalScroll {
+    overflow-x: hidden;
+    scrollbar-size: 1 1;
+    scrollbar-color: $board-edge;
+    scrollbar-color-hover: $board-accent;
+    scrollbar-background: $board-base;
+}
+#empty { color: $board-muted; padding: 2 0; text-align: center; }
+
+.narrow #composer { padding: 0; }
+.panel-composer #composer { padding: 0 1; }
+.panel-composer.slim #composer { padding: 0; }
+.narrow #events { height: 2; }
+.narrow #flow {
+    height: 15;
+    grid-size: 3 7;
+    grid-columns: 1fr 3 1fr;
+    grid-rows: 3 1 3 1 3 1 3;
+}
+.narrow #telemetry { height: 2; }
+.narrow.framed #flow { height: 19; grid-rows: 4 1 4 1 4 1 4; }
+.narrow.framed.tall #flow { height: 23; grid-rows: 5 1 5 1 5 1 5; }
+.narrow.architecture #events, .panel-arch #events { height: 1fr; overflow-y: auto; scrollbar-size: 1 1; }
+.narrow.architecture #pipeline, .panel-arch #pipeline { height: 1fr; }
+.narrow #workspace { margin: 1 0 0 0; }
+.narrow #filters #filter-all { width: 8; }
+.short #workspace, .panel-tasks #workspace { margin: 0; }
+.short.narrow #flow { height: 11; grid-rows: 2 1 2 1 2 1 2; }
+.tiny.narrow #flow { height: 7; grid-rows: 1 1 1 1 1 1 1; }
+.summary #flow {
+    height: 2;
+    grid-size: 4 2;
+    grid-columns: 1fr 1fr 1fr 1fr;
+    grid-rows: 1;
+    grid-gutter: 0 1;
+}
+.narrow.summary #flow { height: auto; grid-size: 2 4; grid-columns: 1fr 1fr; grid-rows: auto; }
+.narrow.summary Station { height: auto; }
+.short.narrow.summary #flow { height: 4; grid-rows: 1; }
+.short.narrow.summary Station { height: 1; }
+.short.summary #telemetry, .short.summary #events { height: 1; }
+.omit-events #events { display: none; }
+#recent-heading { color: $board-accent; text-style: bold; margin-top: 1; }
+#recent-scroll { height: 1fr; background: $board-panel; padding: 0 1; }
+#recent { height: auto; }
+.panel-arch.narrow.slim #flow { grid-size: 1 8; grid-columns: 1fr; grid-rows: 1; height: 8; }
+.panel-arch.slim #telemetry { height: 3; }
+.wrap-filters #filters { layout: grid; grid-size: 3 2; grid-rows: 1 1; grid-gutter: 0 1; height: 2; }
+.wrap-filters #filters Button, .wrap-filters #filters #filter-all { width: 1fr; margin: 0; }
+.slim #recent-scroll { padding: 0; }
+
+#file-box { display: none; height: auto; }
+#composer.editing-files #file-box { display: block; }
+#composer.editing-files #entry, #composer.editing-files #tools,
+#composer.editing-files #status { display: none; }
+#file-help { height: 1; color: $board-accent; }
+#composer #file-paths { height: 4; scrollbar-size: 1 1; }
+#file-error { height: auto; color: #ff8080; }
+#file-box Button { width: 1fr; }
+#accept-files { background: $board-accent; color: $board-base; }
+
+#activity { height: auto; }
+#list-heading, #list-range { display: none; height: 1; color: $board-muted; text-overflow: clip; }
+.phone-flow #list-heading, .phone-flow #list-range, .list-view.roomy #list-range { display: block; }
+.narrow.framed.tall.phone-flow #flow, .narrow.framed.phone-flow #flow { height: 15; grid-rows: 3 1 3 1 3 1 3; }
+.phone-flow.has-status #list-heading { display: none; }
+.phone-flow #telemetry { height: 1; }
+.phone-flow #workspace, .wide #workspace { margin: 0; }
+.phone-flow #composer { border: round $board-frame; padding: 0 1; }
+.phone-flow #composer:focus-within { border: round $board-accent; }
+#composer { border-title-color: $board-accent; }
+.architecture #activity, .panel-arch #activity { height: 1fr; }
+.quad #flow { height: 11; grid-rows: 5 1 5; }
+.quad #events { height: 1fr; }
+.wide.framed.tall #flow { height: 9; grid-rows: 4 1 4; }
+.wide #activity { layout: horizontal; height: 2; background: $board-panel; }
+.wide #telemetry { width: 42; height: 2; border-right: solid $board-frame; }
+.wide #events { width: 1fr; height: 2; }
+
+/* Tall desktops have room for a task preview in each station and a full event log. */
+#history { display: none; }
+.spacious #composer { margin: 1 0; }
+.spacious.framed.tall #flow { height: 11; grid-rows: 5 1 5; }
+.spacious #activity { display: none; }
+.spacious #workspace { margin: 1 0; }
+.spacious #kanban { width: 54%; margin-right: 3; }
+.spacious #filters { margin-bottom: 1; }
+.spacious TaskCard { margin-bottom: 1; }
+.spacious #history {
+    display: block;
+    height: 7;
+    border: round $board-frame;
+    background: $board-panel;
+    padding: 0 2;
+}
+.spacious #detail { padding: 0 2; }
+.spacious #detail-heading { margin: 1 0; }

@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Run rex-flow directly from a checkout or a symlink."""
+
+import os
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _live_board(args):
+    # Rex invokes "--repo PATH board". The CLI also accepts "board --repo PATH".
+    while args and (args[0] == "--repo" or args[0].startswith("--repo=")):
+        args = args[2:] if args[0] == "--repo" else args[1:]
+    return (args[:1] == ["board"] and not {"--once", "--plain", "-h", "--help"}.intersection(args)
+            and os.getenv("TERM", "dumb") not in {"", "dumb"}
+            and all(os.isatty(fd) for fd in (0, 1, 2)))
+
+
+if not os.environ.get("_REX_FLOW_REEXEC") and _live_board(sys.argv[1:]):
+    # Keep the venv executable's symlink intact so Python sees pyvenv.cfg.
+    venv = ROOT / ".venv"
+    python = venv / "bin" / "python"
+    if python.is_file() and Path(sys.prefix) != venv:
+        import subprocess
+
+        try:
+            subprocess.run([python, "-I", "-B", "-c",
+                            "import sys, textual; sys.exit(sys.version_info < (3, 14))"],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, check=True, timeout=5)
+            os.execve(python, [str(python), "-I", "-B", *sys.argv],
+                      dict(os.environ, _REX_FLOW_REEXEC="1"))
+        except (OSError, subprocess.SubprocessError):
+            pass  # Missing or broken optional GUI. Continue with the standard CLI.
+
+
+# A Rex tab without a login shell can start Apple's Python 3.9. Switch before
+# importing any project module. Do not search the checkout or an untrusted PATH.
+if sys.platform == "darwin" and sys.version_info < (3, 14):
+    if not os.environ.get("_REX_FLOW_REEXEC"):
+        for prefix in ("/opt/homebrew", "/usr/local", "/Library/Frameworks/Python.framework/Versions/3.14"):
+            for name in ("python3.14", "python3"):
+                try:
+                    target = (Path(prefix) / "bin" / name).resolve(strict=True)
+                    info = target.stat()
+                    if (not target.is_relative_to(prefix) or target.name != "python3.14"
+                            or info.st_uid not in (0, os.getuid()) or info.st_mode & 0o002):
+                        continue
+                    os.execve(target, [str(target), "-I", "-B", *sys.argv],
+                              dict(os.environ, _REX_FLOW_REEXEC="1"))
+                except (OSError, RuntimeError):
+                    continue
+    raise SystemExit("rex-flow 需要 Python 3.14，请检查本机 Python 安装或 PATH")
+
+sys.path.insert(0, str(ROOT / "src"))
+
+from rex_flow.cli import main
+
+if __name__ == "__main__":
+    raise SystemExit(main())

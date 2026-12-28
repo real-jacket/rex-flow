@@ -1,0 +1,17 @@
+# Python 开发环境
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 本机设置和运行数据
+.DS_Store
+.env
+.env.*
+!.env.example
+state.db
+state.db-wal
+state.db-shm
+docs/.*-done

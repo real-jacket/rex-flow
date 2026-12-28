@@ -1,0 +1,36 @@
+{
+  "max_parallel_coders": 1,
+  "shared_resources": [
+    "project.yml",
+    "AIFinanceApp.xcodeproj/project.pbxproj",
+    "AIFinanceApp/App/AIFinanceAppApp.swift"
+  ],
+  "resource_triggers": {
+    "xcode_project": [".swift"]
+  },
+  "ui_watch_paths": [
+    "AIFinanceApp/Features/",
+    "AIFinanceApp/DesignSystem/",
+    "AIFinanceApp/App/ContentView.swift",
+    "web/",
+    "designs/",
+    "DESIGN.md"
+  ],
+  "design_spec_paths": ["designs/", "DESIGN.md"],
+  "required_paths": [
+    "project.yml",
+    "web/package-lock.json",
+    "web/node_modules/.bin/tsc",
+    "web/node_modules/.bin/vite"
+  ],
+  "managed_project_paths": ["AIFinanceApp.xcodeproj/project.pbxproj"],
+  "verify_cmd": ["./scripts/test.sh"],
+  "ios_isolation": {
+    "required_bundle_id": "com.yourcompany.AIFinanceApp.TestHost",
+    "simulator_udid": "",
+    "test_script_sha256": "",
+    "forbid_booted_fallback": true,
+    "forbid_global_tmp_cleanup": true,
+    "require_explicit_udid": true
+  }
+}

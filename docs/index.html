@@ -1,0 +1,1713 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>rex-flow · 操作手册与工作流程</title>
+  <meta name="description" content="学习如何在 Rex 中绑定 Lead、从 Mac 或 iPhone 录入任务，在独立 Git 工作树中开发，完成跨模型审查、验证和人工确认合入。">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f5f3ec;
+      --bg-elevated: #fcfbf7;
+      --bg-subtle: #ece8de;
+      --bg-code: #17191e;
+      --ink: #16181c;
+      --ink-secondary: #535963;
+      --ink-muted: #595f69;
+      --ink-code: #ebe7dc;
+      --line: rgba(22, 24, 28, 0.11);
+      --line-strong: rgba(22, 24, 28, 0.22);
+      --accent: #a83716;
+      --accent-soft: rgba(217, 79, 42, 0.10);
+      --accent-ink: #ffffff;
+      --ok: #1d7a63;
+      --ok-soft: rgba(29, 122, 99, 0.11);
+      --warn: #b87314;
+      --warn-soft: rgba(184, 115, 20, 0.12);
+      --err: #c23636;
+      --err-soft: rgba(194, 54, 54, 0.11);
+      --shadow-sm: 0 1px 2px rgba(20, 22, 26, 0.04);
+      --shadow-md: 0 12px 32px rgba(20, 22, 26, 0.07);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-display: 'Space Grotesk', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+      --font-body: 'IBM Plex Sans', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --nav-w: 256px;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0f1115;
+      --bg-elevated: #171a20;
+      --bg-subtle: #1f232b;
+      --bg-code: #0b0d10;
+      --ink: #ede9df;
+      --ink-secondary: #a4abb6;
+      --ink-muted: #99a2b1;
+      --ink-code: #ebe7dc;
+      --line: rgba(237, 233, 223, 0.10);
+      --line-strong: rgba(237, 233, 223, 0.22);
+      --accent: #ff8059;
+      --accent-soft: rgba(240, 106, 67, 0.15);
+      --accent-ink: #111215;
+      --ok: #38b896;
+      --ok-soft: rgba(56, 184, 150, 0.14);
+      --warn: #e5a542;
+      --warn-soft: rgba(229, 165, 66, 0.15);
+      --err: #ef6363;
+      --err-soft: rgba(239, 99, 99, 0.15);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 16px 40px rgba(0, 0, 0, 0.42);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-body);
+      line-height: 1.65;
+      background:
+        radial-gradient(circle at 86% 6%, var(--accent-soft) 0%, transparent 32%),
+        radial-gradient(circle at 12% 38%, var(--ok-soft) 0%, transparent 28%),
+        var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Architectural subtle grid backdrop */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: -1;
+      background-image:
+        linear-gradient(to right, var(--line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+      background-size: 56px 56px;
+      mask-image: radial-gradient(ellipse at 50% 0%, rgba(0,0,0,0.42), transparent 72%);
+      opacity: 0.45;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.87em;
+      background: var(--bg-subtle);
+      padding: 0.14em 0.42em;
+      border-radius: 5px;
+      border: 1px solid var(--line);
+    }
+    pre code {
+      background: transparent;
+      border: none;
+      padding: 0;
+      font-size: 0.84rem;
+      line-height: 1.6;
+      color: var(--ink-code);
+    }
+
+    /* Layout Shell */
+    .shell {
+      display: grid;
+      grid-template-columns: var(--nav-w) minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 28px 20px 32px;
+      border-right: 1px solid var(--line);
+      background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand-mark {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .brand-mark:hover { text-decoration: none; }
+    .brand-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: -0.5px;
+    }
+    .brand-title {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1.12rem;
+      letter-spacing: -0.02em;
+    }
+    .brand-ver {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      background: var(--bg-subtle);
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+    }
+
+    .nav-group { display: flex; flex-direction: column; gap: 4px; }
+    .nav-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+      padding: 0 10px 6px;
+    }
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      color: var(--ink-secondary);
+      font-size: 0.91rem;
+      font-weight: 500;
+      transition: background 0.2s var(--ease-out), color 0.2s var(--ease-out);
+    }
+    .nav-link:hover {
+      background: var(--bg-subtle);
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .nav-link.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .nav-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      width: 18px;
+    }
+
+    .sidebar-foot {
+      margin-top: auto;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-family: var(--font-body);
+      font-size: 0.88rem;
+      font-weight: 600;
+      padding: 9px 15px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--bg-elevated);
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform 0.2s var(--ease-out), background 0.2s, border-color 0.2s;
+    }
+    .btn:hover {
+      background: var(--bg-subtle);
+      transform: translateY(-1px);
+      text-decoration: none;
+    }
+    .btn:active { transform: translateY(0); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+    .btn-primary:hover {
+      background: color-mix(in srgb, var(--accent) 88%, #000);
+      border-color: transparent;
+      color: var(--accent-ink);
+    }
+    .btn-sm { padding: 6px 11px; font-size: 0.8rem; }
+    .btn-icon { width: 34px; height: 34px; padding: 0; }
+
+    /* Mobile Header */
+    .mobile-bar {
+      display: none;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      padding: 12px 16px;
+      background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--line);
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Main Content */
+    .main {
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 44px 48px 96px;
+    }
+
+    section {
+      padding: 56px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    section:first-of-type { padding-top: 8px; }
+    section:last-of-type { border-bottom: none; }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 11px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      font-family: var(--font-display);
+      font-size: clamp(2.4rem, 4.4vw, 3.8rem);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: -0.035em;
+      margin: 0 0 18px;
+    }
+    h2 {
+      font-family: var(--font-display);
+      font-size: clamp(1.65rem, 2.5vw, 2.2rem);
+      font-weight: 700;
+      line-height: 1.18;
+      letter-spacing: -0.025em;
+      margin: 0 0 12px;
+    }
+    h3 {
+      font-family: var(--font-display);
+      font-size: 1.14rem;
+      font-weight: 700;
+      margin: 0 0 8px;
+      letter-spacing: -0.01em;
+    }
+    .lead {
+      font-size: 1.08rem;
+      color: var(--ink-secondary);
+      max-width: 64ch;
+      margin: 0 0 26px;
+    }
+    .section-desc {
+      color: var(--ink-secondary);
+      max-width: 68ch;
+      margin: 0 0 28px;
+    }
+
+    /* Hero asymmetric grid */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 36px;
+      align-items: start;
+    }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+    .metric-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .metric-box {
+      padding: 14px 16px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+    }
+    .metric-val {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+    .metric-key {
+      overflow-wrap: anywhere;
+      font-size: 0.79rem;
+      color: var(--ink-muted);
+      margin-top: 4px;
+    }
+
+    /* Hero Mini Terminal Preview */
+    .hero-terminal {
+      background: var(--bg-code);
+      color: var(--ink-code);
+      border-radius: var(--radius-lg);
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+    .term-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 16px;
+      background: rgba(255,255,255,0.04);
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #9ba3b0;
+    }
+    .term-dots { display: flex; gap: 6px; }
+    .term-dots span {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.18);
+    }
+    .term-dots span:first-child { background: #e8684a; }
+    .term-body {
+      padding: 18px;
+      font-family: var(--font-mono);
+      font-size: 12.2px;
+      line-height: 1.65;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .t-dim { color: #7e8694; }
+    .t-ok { color: #4cd4a9; }
+    .t-accent { color: #f4825c; }
+    .t-warn { color: #f0bc5e; }
+    .t-bright { color: #f7f4ec; font-weight: 600; }
+
+    /* Interactive Context Configurator */
+    .config-bar {
+      background: var(--bg-elevated);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-lg);
+      padding: 20px 22px;
+      box-shadow: var(--shadow-sm);
+      margin-top: 28px;
+    }
+    .config-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .config-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .config-hint {
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+    }
+    .config-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr 0.7fr 0.65fr;
+      gap: 12px;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .field label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+    .field input, .field select {
+      min-width: 0;
+      font-family: var(--font-mono);
+      font-size: 0.83rem;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--bg);
+      color: var(--ink);
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .field input:focus, .field select:focus {
+      border-color: var(--accent);
+    }
+
+    /* Code Blocks */
+    .code-card {
+      background: var(--bg-code);
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(255,255,255,0.08);
+      overflow: hidden;
+      margin: 14px 0 18px;
+      box-shadow: var(--shadow-sm);
+    }
+    .code-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 14px;
+      background: rgba(255,255,255,0.04);
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+    }
+    .code-label {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #9ba3b0;
+    }
+    .copy-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.06);
+      color: #ebe7dc;
+      cursor: pointer;
+      transition: background 0.18s, border-color 0.18s;
+    }
+    .copy-btn:hover { background: rgba(255,255,255,0.14); }
+    .copy-btn.copied {
+      background: var(--ok);
+      border-color: var(--ok);
+      color: #fff;
+    }
+    pre {
+      margin: 0;
+      padding: 15px 16px;
+      overflow-x: auto;
+    }
+
+    /* Cards & Grids */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    .card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 20px 22px;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.25s var(--ease-out), transform 0.25s var(--ease-out);
+    }
+    .card:hover { border-color: var(--line-strong); }
+    .card p { margin: 6px 0 0; color: var(--ink-secondary); font-size: 0.92rem; }
+
+    /* Interactive 8-Station Pipeline */
+    .pipeline-wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .station-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 11px;
+    }
+    .station-btn {
+      text-align: left;
+      padding: 14px 15px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--line-strong);
+      background: var(--bg-elevated);
+      color: var(--ink);
+      cursor: pointer;
+      transition: all 0.2s var(--ease-out);
+    }
+    .station-btn:hover {
+      transform: translateY(-2px);
+      border-color: var(--line-strong);
+      border-left-color: var(--accent);
+    }
+    .station-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      border-left-color: var(--accent);
+    }
+    .st-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-bottom: 5px;
+    }
+    .st-name { font-weight: 700; font-size: 0.96rem; }
+    .st-sub { font-size: 0.8rem; color: var(--ink-secondary); margin-top: 3px; }
+
+    .station-detail {
+      background: var(--bg-elevated);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: var(--shadow-sm);
+      position: sticky;
+      top: 24px;
+    }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+    .pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      border: 1px solid var(--line);
+    }
+    .pill-human { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+    .pill-lead { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+    .pill-warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+
+    /* Viewport Preview Switcher */
+    .tabs {
+      display: inline-flex;
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--line);
+      gap: 4px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: var(--font-body);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+    .tab-btn.active {
+      background: var(--bg-elevated);
+      color: var(--ink);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .board-mockup {
+      background: #121418;
+      color: #e7e2d7;
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      border: 1px solid rgba(255,255,255,0.1);
+      box-shadow: var(--shadow-md);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .board-mockup img { display: block; width: 100%; height: auto; margin: 0 auto; }
+    .board-mockup img.phone { max-width: 480px; }
+
+    /* Command Reference Filter */
+    .cmd-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .search-input {
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      padding: 9px 14px;
+      min-width: 260px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--bg-elevated);
+      color: var(--ink);
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .cmd-list { display: flex; flex-direction: column; gap: 12px; }
+    .cmd-item {
+      background: var(--bg-elevated);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+    }
+    .cmd-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .cmd-name {
+      font-family: var(--font-mono);
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .cmd-desc {
+      margin: 0 0 10px;
+      color: var(--ink-secondary);
+      font-size: 0.9rem;
+    }
+    .cmd-item .code-card { margin: 8px 0 0; }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      background: var(--bg-elevated);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 11px 15px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+      background: var(--bg-subtle);
+    }
+    tr:last-child td { border-bottom: none; }
+    kbd {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid var(--line-strong);
+      background: var(--bg);
+      box-shadow: 0 1px 0 var(--line-strong);
+    }
+
+    /* Callout */
+    .callout {
+      padding: 15px 18px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--line);
+      background: var(--accent-soft);
+      margin: 18px 0;
+      font-size: 0.92rem;
+    }
+    .callout strong { color: var(--ink); }
+    .callout-ok { background: var(--ok-soft); }
+
+    /* Reveal animation */
+    [data-reveal] {
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 0.55s var(--ease-out), transform 0.55s var(--ease-out);
+    }
+    [data-reveal].in { opacity: 1; transform: translateY(0); }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      [data-reveal] { opacity: 1; transform: none; transition: none; }
+      .btn, .card, .station-btn { transition: none; }
+    }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .hero-grid, .pipeline-wrap { grid-template-columns: minmax(0, 1fr); }
+      .config-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .main { padding: 32px 26px 72px; }
+    }
+    @media (max-width: 820px) {
+      .shell { grid-template-columns: minmax(0, 1fr); }
+      .mobile-bar { display: flex; }
+      .sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: 272px;
+        z-index: 60;
+        transform: translateX(-100%);
+        transition: transform 0.25s var(--ease-out);
+        box-shadow: var(--shadow-md);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .grid-2, .grid-3, .metric-strip, .station-grid, .config-grid { grid-template-columns: minmax(0, 1fr); }
+      .main { padding: 24px 18px 64px; overflow-wrap: anywhere; }
+    }
+    .scrim {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.42);
+      z-index: 50;
+    }
+    .scrim.show { display: block; }
+  </style>
+</head>
+<body>
+  <div class="scrim" id="scrim"></div>
+
+  <header class="mobile-bar">
+    <a class="brand-mark" href="#overview">
+      <span class="brand-dot">rf</span>
+      <span class="brand-title">rex-flow</span>
+    </a>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-sm" id="themeBtnMobile" type="button" aria-label="切换浅色或深色主题">深色</button>
+      <button class="btn btn-sm" id="menuBtn" type="button" aria-label="打开目录导航">目录</button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="文档导航">
+      <div class="brand">
+        <a class="brand-mark" href="#overview">
+          <span class="brand-dot">rf</span>
+          <span class="brand-title">rex-flow</span>
+        </a>
+        <span class="brand-ver">v1.0</span>
+      </div>
+
+      <nav class="nav-group">
+        <div class="nav-label">快速开始</div>
+        <a class="nav-link active" href="#overview"><span class="nav-num">01</span>总览与参数配置</a>
+        <a class="nav-link" href="#reopen-board"><span class="nav-num">02</span>打开 / 重建看板</a>
+        <a class="nav-link" href="#board-ui"><span class="nav-num">03</span>三窗格与手机端</a>
+      </nav>
+
+      <nav class="nav-group">
+        <div class="nav-label">编排与运维</div>
+        <a class="nav-link" href="#watch-lead"><span class="nav-num">A</span>唤醒 Lead 与补全任务</a>
+        <a class="nav-link" href="#pipeline"><span class="nav-num">04</span>8 站流水线架构</a>
+        <a class="nav-link" href="#commands"><span class="nav-num">05</span>完整命令速查</a>
+        <a class="nav-link" href="#rex-plugin"><span class="nav-num">06</span>Rex 命令面板接入</a>
+      </nav>
+
+      <nav class="nav-group">
+        <div class="nav-label">规范与排障</div>
+        <a class="nav-link" href="#security"><span class="nav-num">07</span>安全红线与目录</a>
+        <a class="nav-link" href="#faq"><span class="nav-num">08</span>常见问题处理</a>
+      </nav>
+
+      <div class="sidebar-foot">
+        <span style="font-size:12px;color:var(--ink-muted);">外观主题</span>
+        <button class="btn btn-sm" id="themeBtn" type="button">切换深色</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- 01. OVERVIEW -->
+      <section id="overview">
+        <div class="hero-grid">
+          <div>
+            <span class="eyebrow">Multi-Agent Orchestrator · Powered by Rex</span>
+            <h1>用单主控会话<br>编排并行 Agent 流水线</h1>
+            <p class="lead">
+              <code>rex-flow</code> 在 Rex 中管理多个 AI 编程任务。用 Mac 或 iPhone 录入需求，交给 Lead 分派。每个任务在独立 Git 工作树中开发，经过跨模型审查和测试后，由你确认合入本地分支。
+            </p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="#reopen-board">打开 / 重建三窗格看板</a>
+              <a class="btn" href="#commands">查看常用 CLI 命令</a>
+              <a class="btn" href="#pipeline">探索 8 站流水线</a>
+            </div>
+            <div class="metric-strip">
+              <div class="metric-box">
+                <div class="metric-val">8 站</div>
+                <div class="metric-key">录入 → 编审验 → 人工合入</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-val">0 污染</div>
+                <div class="metric-key">状态与 Worktree 全在仓库外</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-val">跨家族</div>
+                <div class="metric-key">Codex 与 AGY 互相只读审查</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-terminal" aria-label="看板实时状态示例">
+            <div class="term-head">
+              <div class="term-dots"><span></span><span></span><span></span></div>
+              <span>rex-flow board3 · live status</span>
+            </div>
+            <div class="term-body"><span class="t-bright">rex-flow  流程架构 #113  ·  main @ 3af2104</span>
+
+<span class="t-bright">█ 1 Lead 总控 2</span>      ──▶  <span class="t-dim">█ ○ 2 Queued 待派发 0</span>
+<span class="t-dim">  总 2 · 活 0 · 阻 0</span>
+                                           <span class="t-dim">▼</span>
+<span class="t-dim">█ ○ 4 Prepare 变基 0</span> ◀──  <span class="t-dim">█ ○ 3 Coder 并行 0/2</span>
+  <span class="t-dim">▼</span>
+<span class="t-dim">█ ○ 5 Reviewer 审查 0</span>──▶  <span class="t-dim">█ ○ 6 Verifier 0/1</span>
+                                           <span class="t-dim">▼</span>
+<span class="t-ok">█ ✓ 8 人工合入 · 已 2</span> ◀──  <span class="t-dim">█ ○ 7 UI 验收 0</span>
+
+<span class="t-accent">全部 2</span>  进行中 0  需处理 0  待确认 0  已合入 2
+<span class="t-accent">› T-002</span>  <span class="t-ok">✓ 已合入</span>  校验合入结果    8/8  16:42
+  T-001  <span class="t-ok">✓ 已合入</span>  同步任务状态    8/8  16:38</div>
+          </div>
+        </div>
+
+        <!-- Global Interactive Parameter Configurator -->
+        <div class="config-bar" data-reveal>
+          <div class="config-head">
+            <div class="config-title">
+              <span>⚡ 全局命令参数配置器</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span class="config-hint">修改下方参数后，整页所有命令实时替换并保存在本机浏览器</span>
+              <button class="btn btn-sm" id="resetCfgBtn" type="button">恢复通用占位</button>
+            </div>
+          </div>
+          <div class="config-grid">
+            <div class="field">
+              <label for="cfgRepo">目标仓库路径 (--repo)</label>
+              <input id="cfgRepo" type="text" placeholder="/path/to/your-repo">
+            </div>
+            <div class="field">
+              <label for="cfgSession">Rex 会话 ID (--session-id)</label>
+              <input id="cfgSession" type="text" placeholder="$REX_SESSION_ID">
+            </div>
+            <div class="field">
+              <label for="cfgModel">Coder 模型 (--model)</label>
+              <input id="cfgModel" type="text" placeholder="gpt-6.3-astra">
+            </div>
+            <div class="field">
+              <label for="cfgEffort">思考力度 (--effort)</label>
+              <select id="cfgEffort">
+                <option value="high">high（推荐）</option>
+                <option value="medium">medium</option>
+                <option value="low">low</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02. OPEN / REOPEN BOARD -->
+      <section id="reopen-board" data-reveal>
+        <span class="eyebrow">02 · Workspace &amp; Recovery</span>
+        <h2>如何打开或重新打开看板</h2>
+        <p class="section-desc">
+          如果不小心关闭了三窗格看板 Tab 或单窗看板，无需重启任何任务——所有状态持久化在外部状态库中，执行下面任意一条命令即可立即重建或聚焦，<strong>重复执行天然幂等</strong>。
+        </p>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>三窗格看板工作区（<code>board3</code>）</h3>
+            <p>iPhone 上左右滑动或用 Rex 窗格切换器查看任务录入、流程架构和任务看板。Mac 上排录入与架构左右 <strong>40:60</strong>，下排任务列表与详情占满整行，上下 <strong>43:57</strong>。已有工作区只聚焦，保留当前布局。</p>
+            <div class="code-card">
+              <div class="code-top">
+                <span class="code-label">重建 / 聚焦 board3 三窗格</span>
+                <button class="copy-btn" type="button" data-copy>复制</button>
+              </div>
+              <pre><code data-tpl="rex-flow workspace \&#10;  --repo {{REPO}} \&#10;  --session-id {{SESSION}} \&#10;  --mode board3"></code></pre>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>总控三窗格工作区（<code>lead3</code>）</h3>
+            <p>沿用原比例，左侧是交互式 Lead，右侧上下分别是架构和列表。需要从看板唤醒 Lead 时，请另外<a href="#watch-lead">绑定目标窗格并启动监听</a>。</p>
+            <div class="code-card">
+              <div class="code-top">
+                <span class="code-label">重建 / 聚焦 lead3 总控工作区</span>
+                <button class="copy-btn" type="button" data-copy>复制</button>
+              </div>
+              <pre><code data-tpl="rex-flow workspace \&#10;  --repo {{REPO}} \&#10;  --session-id {{SESSION}} \&#10;  --mode lead3"></code></pre>
+            </div>
+          </div>
+        </div>
+
+        <h3 style="margin-top:24px;">实时 Web 看板 · Mac 与 iPhone</h3>
+        <p class="section-desc">点击终端里的 localhost 链接查看，默认只读。链接包含本项目的临时访问权限，请勿分享。前台每 3 秒刷新一次。按 Ctrl+C 停止。Mac 可选 <code>--leaf</code> 在终端打开。iPhone 需 Rex 端口转发，真机兼容性待验证。</p>
+        <div class="code-card">
+          <div class="code-top">
+            <span class="code-label">启动只读 Web 看板</span>
+            <button class="copy-btn" type="button" data-copy>复制</button>
+          </div>
+          <pre><code data-tpl="rex-flow web --repo {{REPO}}"></code></pre>
+        </div>
+        <p class="section-desc">仅人工可追加 <code>--allow-add</code> 启用图文录入。网页选择的附件在提交时写入私有任务库，最多 12 个、合计 64 MiB。省略路径会在派发时独占仓库。网页不提供派发、验收或合入操作。</p>
+
+        <div class="grid-2" style="margin-top:18px;">
+          <div class="card">
+            <h3>单窗响应式看板（Mac 单窗 &amp; iPhone 适用）</h3>
+            <p>在当前终端直接启动 Textual 交互界面；在 Mac 宽屏展示全景，在 iPhone Rex（如 <code>48×44</code>）自动切换为「总览 / 架构 / 任务」紧凑分页。</p>
+            <div class="code-card">
+              <div class="code-top">
+                <span class="code-label">完整单窗看板 / 单面板 / 纯文本快照</span>
+                <button class="copy-btn" type="button" data-copy>复制</button>
+              </div>
+              <pre><code data-tpl="# 完整单窗交互看板（按 q 退出）&#10;rex-flow board --repo {{REPO}}&#10;&#10;# 只打开某个独立面板（用于自行拼装 Rex Panel）&#10;rex-flow board --repo {{REPO}} --panel composer&#10;rex-flow board --repo {{REPO}} --panel arch&#10;rex-flow board --repo {{REPO}} --panel tasks&#10;&#10;# 纯文本单次快照（适合快速查看或脚本）&#10;rex-flow board --repo {{REPO}} --once --plain"></code></pre>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>如何获取当前 Rex 会话 ID</h3>
+            <p>列出完整会话 ID，再将目标 <code>session:…</code> 填入上方配置器。按窗口和窗格标签核对 <code>block_id</code>，不要使用当前焦点代替目标。</p>
+            <div class="code-card">
+              <div class="code-top">
+                <span class="code-label">查看当前 Rex 会话列表</span>
+                <button class="copy-btn" type="button" data-copy>复制</button>
+              </div>
+              <pre><code data-tpl="rex --autostart=false session list --short=false&#10;&#10;# 查看指定会话内的窗口与窗格&#10;rex --autostart=false api call -s {{SESSION}} session.view '{}'"></code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 03. BOARD UI & SHORTCUTS -->
+      <section id="board-ui" data-reveal>
+        <span class="eyebrow">03 · Interactive GUI &amp; Mobile</span>
+        <h2>三端看板视口与快捷键</h2>
+        <p class="section-desc">
+          80×24 短屏单窗保留至少三条任务记录。48×44 手机单窗总览展示八个带框工位和四张完整任务卡。独立架构窗的工位只筛选本窗事件。下图截取于输入区和任务列表改版前。
+        </p>
+
+        <div class="tabs" role="tablist" aria-label="看板视口预览切换">
+          <button class="tab-btn active" type="button" data-view="board3" role="tab" aria-selected="true">Mac 三窗格 (board3)</button>
+          <button class="tab-btn" type="button" data-view="single" role="tab" aria-selected="false">Mac 单窗 (board)</button>
+          <button class="tab-btn" type="button" data-view="phone" role="tab" aria-selected="false">iPhone Rex (48×44)</button>
+        </div>
+
+        <div class="board-mockup" id="boardMockup" aria-live="polite"></div>
+
+        <p><strong>新建任务</strong>　首行写标题，后续行写简报，按 <kbd>Enter</kbd> 入队。需要指定预约路径或界面范围时，点输入区的「/ 命令」，输入 <code>/paths src/a,src/b</code> 或 <code>/scope web</code>。按 <kbd>Enter</kbd> 保存设置，按 <kbd>Esc</kbd> 取消，都会回到草稿。用 <code>/paths -</code> 或 <code>/scope none</code> 清除手动设置。路径触发的验收仍然有效。</p>
+        <p><strong>iPhone 原生输入</strong>　切到 <code>board3</code> 的「任务录入」窗格或选中单窗看板，在 Rex 键栏上滑或点「Compose」。首行写标题，后续行写简报，可同时选图。点「发送」后，正文会插入当前草稿，Rex 随后发出的回车会将整条任务入队。看到「已加入 T-…」就无需再按回车。若弹出附件清单，请先确认文件再入队。原生编辑框中未发送的内容仅在本机可见。</p>
+        <p><strong>浏览时收起键盘</strong>　在 iPhone 的 <a href="https://www.superlogical.com/rex/docs/reference/ios-settings">Rex Settings → Keyboard</a> 保持 <code>Open Keyboard Manually</code> 关闭，其他标签页仍可点按唤起键盘。若希望返回时不自动弹出，可关闭 <code>Keep Keyboard Open</code>。设置对本机所有 Rex 终端生效。手机控制当前窗格且已允许 <a href="https://www.superlogical.com/rex/docs/reference/ios-actions">General → Remote Control</a> 时，轻点新建任务的文字输入区可唤起键盘，浏览列表、详情或流程图时会请求收起。未授权时可用键盘按钮或 Compose。</p>
+        <p><strong>先写草稿</strong>　点 <code>❯</code> 输入，点「换行」分行。普通粘贴、拖入图片或「插入照片」只填草稿。光标处出现 <code>[图片 #1]</code> 后，左右键可整块跨过图片，在标记后按退格键可移除该图。检查完点「入队」或按 <kbd>Enter</kbd>。</p>
+        <p>用 <code>/files</code> 管理文件。其他文件或不明确的路径会先打开<a href="tui-board-shots/files.png">附件清单</a>。仅人工可添加，最多 12 个文件，合计 64 MiB。命令行可重复使用 <code>--attach</code>。</p>
+        <p><strong>任务列表</strong>　任务窗格达到 72 列时一行一条，达到 100 列时右侧显示详情。手机每条占两行，点标题或状态都能打开详情。任务窗格为 <a href="tui-board-shots/tasks-desktop.png">桌面 140×24</a> 或 <a href="tui-board-shots/tasks-mobile.png">手机 48×44</a> 时，一屏能看 20 条完整记录。</p>
+        <p><strong>按状态筛选</strong>　点带数量的页签或按 <kbd>←</kbd> / <kbd>→</kbd> 切换。「进行中」含排队、执行和已入队的合入。「需处理」显示阻塞、停滞、待验收和失败。进度 8/8 代表到达第八站，琥珀色 <strong>! 待确认</strong> 表示等待人工确认，绿色 <strong>✓ 已合入</strong> 表示合入成功。按 <kbd>0</kbd> 查看全部。</p>
+        <p>详情保留原任务，移出筛选会提示，删除或失权会清空。中英文字段按 8 列标签加 2 个空格对齐，空报告合为一行。底栏随焦点切换，退出编辑后可见 <kbd>q</kbd> 退出。</p>
+        <h3 style="margin-top:28px;">看板快捷键速查</h3>
+        <div class="table-wrap" style="margin-top:12px;">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:180px;">按键</th>
+                <th>作用</th>
+                <th style="width:240px;">适用面板</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><kbd>i</kbd></td><td>进入任务输入框。首行写标题，后续行写简报。也可从总览列表直接粘贴多行文字</td><td>完整看板 / <code>composer</code> 默认聚焦</td></tr>
+              <tr><td><kbd>Ctrl+J</kbd> / <kbd>Shift+Enter</kbd></td><td>换行。若终端无法区分组合键，可在行尾输入反斜杠再按回车</td><td>任务输入框</td></tr>
+              <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>先在文字中移动。到首末行可翻看本窗输入历史，向下回到未发草稿。历史只回填主框文字</td><td>任务输入框</td></tr>
+              <tr><td><kbd>/</kbd></td><td>在列表或空输入框打开命令。已有草稿时点「/ 命令」或先按 Esc 再按 /</td><td>完整看板 / <code>composer</code></td></tr>
+              <tr><td><kbd>j</kbd> / <kbd>k</kbd> 或 <kbd>↑</kbd> / <kbd>↓</kbd></td><td>上下选择任务</td><td>完整看板 / <code>tasks</code></td></tr>
+              <tr><td><kbd>←</kbd> / <kbd>→</kbd></td><td>切换状态页签</td><td>任务列表或状态页签获得焦点时</td></tr>
+              <tr><td><kbd>Enter</kbd> / <kbd>Space</kbd></td><td>列表中按 Enter 打开详情，分栏时聚焦右侧。工位上两键均可筛选</td><td>完整看板 / <code>arch</code> / <code>tasks</code></td></tr>
+              <tr><td><kbd>Enter</kbd></td><td>任务输入框中入队，命令栏中确认设置。未填路径时派发会独占仓库</td><td>完整看板 / <code>composer</code></td></tr>
+              <tr><td><kbd>0</kbd></td><td>重置筛选，显示全部任务</td><td>完整看板 / <code>tasks</code></td></tr>
+              <tr><td><kbd>1</kbd> ~ <kbd>8</kbd></td><td>按第 1~8 站流水线工位快速筛选对应任务</td><td>完整看板 / <code>arch</code> / <code>tasks</code></td></tr>
+              <tr><td><kbd>r</kbd></td><td>手动立即刷新最新状态（默认也会定时增量轮询）</td><td>全部面板</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>退出输入框焦点或从任务详情返回列表</td><td>全部面板</td></tr>
+              <tr><td><kbd>q</kbd></td><td>安全退出看板界面（不影响后台运行的任务）</td><td>全部面板</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="watch-lead" data-reveal>
+        <span class="eyebrow">Plan A · Lead</span>
+        <h2>从看板唤醒 Lead</h2>
+        <p class="section-desc">单窗、board3 或 iPhone 录入后，任务先进入 queued。从 Rex 快捷操作打开看板会检查并恢复已确认的监听。手动监听适用于尚未托管的项目，只有不带任务令牌的 lead 和 human 能执行。</p>
+        <h3>1. 核对专用窗格，在另一终端启动监听</h3>
+        <p>先<a href="#reopen-board">查看会话和窗格</a>。把完整会话 ID 填入配置器，在下方替换 Lead 的完整 block_id。确认项目、状态目录与看板一致，目标正在运行交互式 Lead 且无草稿。不要绑定普通 Shell、看板或 Coder。</p>
+        <div class="code-card">
+          <div class="code-top"><span class="code-label">持续监听 · Ctrl+C 停止</span><button class="copy-btn" type="button" data-copy>复制</button></div>
+          <pre><code data-tpl="rex-flow --repo {{REPO}} watch-lead \&#10;  --session-id {{SESSION}} --lead-block 'block:替换为完整Lead窗格ID' \&#10;  --events created,ready_to_merge,blocked,stalled \&#10;  --debounce 3 --poll-timeout 5"></code></pre>
+        </div>
+        <p>默认每轮最多等待 5 秒，首批命中后用 3 秒合并同一任务的同类触发。新任务仍在排队、状态仍与事件相符时才发送。可用 <code>--events reviewing,verifying,merged</code> 等组合订阅任务状态。防抖秒数可为 0，轮询超时必须大于 0，两者均须有限。</p>
+        <p>首次跳到项目事件末尾。重启使用会话与窗格对应的持久游标，可用 <code>--consumer NAME</code> 独立命名。<code>--from-seq N</code> 指定从 N 之后补读，可能重放历史。<code>--once</code> 等待一轮，命中时会真实发送，再返回含 sent、events、tasks、last_seq 的 JSON。</p>
+        <div class="callout"><strong>投递与恢复</strong>　每个项目只运行一个监听，手动监听与托管监听互斥。启动和发送时核对窗格归属，绝不回退到焦点。外部字段清洗 ANSI 和控制字符并限长，任务文本仍按不可信数据处理。提示走标准输入，成功提交 Enter 后才确认该批。无关或过时的事件直接跳过。若目标消失或投递失败，监听停止并保留未确认事件。先检查 stopped 和输入区再重启，提交与保存游标之间中断可能重复送达。Ctrl+C 或 SIGTERM 可释放锁。</div>
+        <h3 style="margin-top:24px;">2. 对照代码，补全排队任务</h3>
+        <p>监听器只发提示。Lead 应先核对 <code>rex-flow show</code>、代码与依赖，再更新尚未派发且无活动尝试的任务。下例假设 T-002 依赖已登记的 T-001。</p>
+        <div class="code-card">
+          <div class="code-top"><span class="code-label">补全简报、路径和依赖</span><button class="copy-btn" type="button" data-copy>复制</button></div>
+          <pre><code data-tpl='rex-flow --repo {{REPO}} update T-002 \&#10;  --title "导出筛选结果" --brief "只导出筛选记录，补空结果测试" \&#10;  --owned-path src/export.py --owned-path tests/test_export.py \&#10;  --shared-resource export_schema --depends-on T-001 --ui-scope none'></code></pre>
+        </div>
+        <p>至少指定一项，省略的字段保留。路径、资源、依赖可重复传入并整组替换。对应清空参数为 <code>--clear-owned-paths</code>、<code>--clear-shared-resources</code>、<code>--clear-depends-on</code>，与同类设置互斥。空路径会独占仓库。自动资源锁和验收范围按路径推导，界面范围可选 none、ios、web、v8、design_spec。</p>
+        <p>更新会记录 updated、递增版本并重算摘要。摘要改变后需重新核对设计授权。缺失、自引用或成环的依赖会被拒绝，上游取消、失败或因依赖阻断时任务转为 blocked。门禁满足后由 Lead 执行 <code>rex-flow dispatch</code>。遇阻先排查，待合入时复核候选并提请人工确认。</p>
+      </section>
+
+      <!-- 04. 8-STATION PIPELINE -->
+      <section id="pipeline" data-reveal>
+        <span class="eyebrow">04 · Architecture</span>
+        <h2>8 站确定性状态机流水线</h2>
+        <p class="section-desc">
+          点击任意工位查看该阶段的职责边界、状态流转、对应命令与异常处理方式。任何阶段都不会私自写入用户主分支或执行 <code>git push</code>。
+        </p>
+
+        <div class="pipeline-wrap">
+          <div class="station-grid" id="stationGrid"></div>
+          <div class="station-detail" id="stationDetail" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- 05. COMMAND REFERENCE -->
+      <section id="commands" data-reveal>
+        <span class="eyebrow">05 · CLI Reference</span>
+        <h2>完整命令速查</h2>
+        <p class="section-desc">
+          所有命令默认输出稳定 JSON（便于主控 Agent 与脚本解析），成功退出码 <code>0</code>，业务失败 <code>1</code>，参数错误 <code>2</code>，越权 <code>3</code>。支持关键词筛选与按阶段过滤。
+        </p>
+
+        <div class="cmd-toolbar">
+          <div class="tabs" id="cmdTabs" style="margin-bottom:0;">
+            <button class="tab-btn active" type="button" data-cat="all">全部</button>
+            <button class="tab-btn" type="button" data-cat="setup">初始化与看板</button>
+            <button class="tab-btn" type="button" data-cat="run">派发与编审验</button>
+            <button class="tab-btn" type="button" data-cat="recover">打回与补封存</button>
+            <button class="tab-btn" type="button" data-cat="merge">合入对账与清理</button>
+          </div>
+          <input class="search-input" id="cmdSearch" type="search" placeholder="搜索命令、场景或参数（如 reopen / cleanup / high）…">
+        </div>
+
+        <div class="cmd-list" id="cmdList"></div>
+      </section>
+
+      <!-- 06. REX LUA PLUGIN -->
+      <section id="rex-plugin" data-reveal>
+        <span class="eyebrow">06 · Rex Native Actions</span>
+        <h2>接入 Rex 原生命令面板（Mac + iOS 同步）</h2>
+        <p class="section-desc">
+          除了在终端运行 CLI，你还可以把仓库自带的 <code>lua/rex_flow_plugin.lua</code> 接入 <code>~/.config/rex/init.lua</code>。接入后，Mac 端与 iPhone 端 Rex 命令面板都会出现 7 个原生交互动作，无需记命令即可重建三窗格或确认合入。
+        </p>
+
+        <div class="code-card">
+          <div class="code-top">
+            <span class="code-label">~/.config/rex/init.lua 接入片段（按需添加）</span>
+            <button class="copy-btn" type="button" data-copy>复制</button>
+          </div>
+          <pre><code data-tpl='dofile("/path/to/rex-flow/lua/rex_flow_plugin.lua").setup{&#10;    bin = "/path/to/rex-flow/bin/rex-flow",&#10;    repo = "{{REPO}}",&#10;}'></code></pre>
+        </div>
+
+        <div class="code-card">
+          <div class="code-top">
+            <span class="code-label">校验配置语法（不会重启已有 Rex 会话）</span>
+            <button class="copy-btn" type="button" data-copy>复制</button>
+          </div>
+          <pre><code>rex --autostart=false config check</code></pre>
+        </div>
+
+        <h3>首次打开与交接 · <code>rexflow_lead</code></h3>
+        <p>点「打开任务看板」，使用当前对话或从其他分组选择专用对话，按对话目录识别项目。也可以新建 Lead，选择项目目录、Agent 和已有或新建分组。没有打开的分组也能开始。确认目标分支后才初始化。只想浏览可选「仅查看看板」。</p>
+        <p>每个项目绑定一个 Lead。设为全局候选后，仍需逐个项目授权。交接时只汇总当前待处理事项，不重放事件历史。更换全局候选不会改绑其他项目。设计批准、验收与合入仍需人工确认。</p>
+        <p>请保持专用对话没有草稿。忙碌、正在操作或未报告空闲时会暂存提醒。离线时用「管理 Lead」重连或交接。若显示「待核对」，先检查输入区和历史，确认收到或清空草稿后重试。<a href="USAGE.md#lead-setup">查看完整操作说明</a>。</p>
+        <div class="grid-3" style="margin-top:18px;">
+          <div class="card">
+            <h3><code>rexflow_workspace</code></h3>
+            <p>选择 <code>board3</code> 或 <code>lead3</code>。首次进入先绑定专用对话。新建总控工作区会在左侧启动所选 Agent。</p>
+          </div>
+          <div class="card">
+            <h3><code>rexflow_board</code> / <code>rexflow_web</code></h3>
+            <p>点「打开任务看板」，Mac 和 iPhone 在同一 Rex 会话内共用同一项目、同一状态目录的 <code>board3</code> 标签页。需要单窗时运行 <code>rex-flow board</code>。Web 动作仍打开项目专属的只读链接。</p>
+          </div>
+          <div class="card">
+            <h3><code>rexflow_add</code> / <code>status</code> / <code>confirm_merge</code></h3>
+            <p>原生输入框快速录任务、弹窗看状态详情，或按 <code>CandidateKey</code> 二次确认合入。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 07. SECURITY & LAYOUT -->
+      <section id="security" data-reveal>
+        <span class="eyebrow">07 · Guardrails &amp; Storage</span>
+        <h2>安全红线与外部状态目录</h2>
+        <p class="section-desc">
+          <code>rex-flow</code> 的核心设计原则是「确定性约束交给代码与状态机，绝不信任模型的自觉性」。
+        </p>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>核心安全红线</h3>
+            <ul style="margin:10px 0 0;padding-left:18px;color:var(--ink-secondary);font-size:0.92rem;display:flex;flex-direction:column;gap:8px;">
+              <li><strong>绝不自动 <code>git push</code></strong>：合入阶段只执行本地 <code>--ff-only</code>，且必须人工显式确认固定 <code>CandidateKey</code>。</li>
+              <li><strong>角色隔离</strong>：通过 <code>REX_FLOW_ROLE</code> 与一次性尝试令牌区分 <code>human</code> / <code>lead</code> / <code>coder</code> / <code>reviewer</code> / <code>verifier</code>，Coder 与 Reviewer 仅具只读查询权。</li>
+              <li><strong>跨模型只读审查</strong>：Codex 写的代码由 AGY 在不可写隔离快照里审查（禁调 MCP/写入/Shell），反之亦然。</li>
+              <li><strong>预约路径防越界</strong>：任务仅可修改预约的 <code>owned_paths</code>，越界改动会在封存与 <code>prepare</code> 阶段直接拦截。</li>
+              <li><strong>非破坏性清理</strong>：<code>cleanup</code> 仅移除工作树目录，永远保留 <code>flow/&lt;TASK_ID&gt;</code> 分支和审计证据，且存在任何未提交源码改动时拒绝删除。</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h3>外部状态目录结构（零污染目标仓库）</h3>
+            <div class="code-card" style="margin-top:12px;">
+              <div class="code-top">
+                <span class="code-label">~/.local/state/rex-flow/&lt;project_id&gt;/</span>
+                <button class="copy-btn" type="button" data-copy>复制</button>
+              </div>
+              <pre><code>~/.local/state/rex-flow/&lt;project_id&gt;/
+├── config.json          # 项目并发上限、验证命令与共享资源规则
+├── state.db             # SQLite WAL 状态机与审计事件（严禁手改）
+├── worktrees/
+│   └── T-001/           # 独立 Git worktree（分支 flow/T-001）
+├── artifacts/
+│   └── &lt;attempt_id&gt;/    # 只读不可变简报、diff.patch 与 review.json
+└── runs/
+    └── &lt;attempt_id&gt;/    # 验证日志、构建缓存与临时变基副本</code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 08. FAQ -->
+      <section id="faq" data-reveal>
+        <span class="eyebrow">08 · Troubleshooting</span>
+        <h2>常见问题与恢复指南</h2>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>1. 变基遇到冲突，任务进入 <code>blocked(preparing)</code></h3>
+            <p><code>prepare</code> 会保留干净的原工作树，并在 <code>runs/rebase-*</code> 生成冲突诊断副本。使用 <code>reopen</code> 打回并 <code>dispatch</code> 新一轮 Coder 解决变基冲突即可。</p>
+            <div class="code-card">
+              <div class="code-top"><span class="code-label">变基冲突打回修复</span><button class="copy-btn" type="button" data-copy>复制</button></div>
+              <pre><code data-tpl='rex-flow reopen --repo {{REPO}} T-002 --reason "解决与 main 的变基冲突"&#10;rex-flow dispatch --repo {{REPO}} T-002 --session-id {{SESSION}} --cli codex --model {{MODEL}} --effort {{EFFORT}}'></code></pre>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>2. 手动执行了 <code>git merge</code> 导致看板状态停滞</h3>
+            <p>不要直接改 SQLite！使用人工对账命令按本地 Git 真实提交历史合规同步到 <code>merged</code>，然后再清理临时工作树。</p>
+            <div class="code-card">
+              <div class="code-top"><span class="code-label">外部合入对账与清理</span><button class="copy-btn" type="button" data-copy>复制</button></div>
+              <pre><code data-tpl="rex-flow reconcile --repo {{REPO}} --adopt-merged&#10;rex-flow cleanup --repo {{REPO}} T-001"></code></pre>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>3. Coder 已提交代码但包装器意外中断（<code>stalled</code>）</h3>
+            <p>如果工作树已经干净提交了有效代码（包括变基后的新提交），无需重跑一轮，直接用 <code>seal</code> 核验并补封存交付，再继续 <code>prepare</code>。</p>
+            <div class="code-card">
+              <div class="code-top"><span class="code-label">校验并补封存交付</span><button class="copy-btn" type="button" data-copy>复制</button></div>
+              <pre><code data-tpl="rex-flow seal --repo {{REPO}} T-002&#10;rex-flow prepare --repo {{REPO}} T-002"></code></pre>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>4. <code>cleanup</code> 提示存在忽略项（如 <code>DerivedData</code> / <code>node_modules</code>）</h3>
+            <p>默认执行 <code>cleanup</code> 会保护工作树中的忽略项。<code>--force-ignored</code> 允许删除全部忽略项，可能包括本地配置和数据。请先人工核对。</p>
+            <div class="code-card">
+              <div class="code-top"><span class="code-label">安全清理构建忽略目录</span><button class="copy-btn" type="button" data-copy>复制</button></div>
+              <pre><code data-tpl="rex-flow cleanup --repo {{REPO}} T-001"></code></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout callout-ok" style="margin-top:26px;">
+          <strong>本地查阅</strong>　在仓库根目录运行 <code>open docs/index.html</code>，保留同目录下的截图和<a href="USAGE.md#verification-policy">项目验证配置说明</a>。离线时浏览器会使用本机字体。
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const DEFAULTS = {
+        repo: '/path/to/your-repo',
+        session: '"$REX_SESSION_ID"',
+        model: 'gpt-6.3-astra',
+        effort: 'high'
+      };
+
+      const STATIONS = [
+        {
+          id: 1, key: 'lead', name: '1 Lead 总控', en: 'Orchestrator',
+          sub: '拆解任务、预约路径与全局调度',
+          role: 'lead', roleLabel: 'Lead / Human',
+          desc: '主控会话负责拆解需求、划定每个任务的 owned_paths 预约边界、管理依赖关系，并协调 Coder 并发与审核节奏。',
+          rules: ['仅在主控中规划，不在主工作区直接混合改多个任务代码', '每个任务可声明 ui_scope（none / ios / web / v8 / design_spec）'],
+          cmd: 'rex-flow add --repo {{REPO}} "任务标题" \\\n  --brief "详细需求与验收标准" \\\n  --owned-path "src/module_a" \\\n  --ui-scope none'
+        },
+        {
+          id: 2, key: 'queued', name: '2 Queued 待派发', en: 'Task Queue',
+          sub: '任务已登记并完成依赖校验',
+          role: 'lead', roleLabel: 'Lead / Human',
+          desc: '命令行或看板录入后任务进入待派发队列。可提前启动 watch-lead 唤醒指定 Lead，由 Lead 核对代码，保留人工设置，用 update 补全缺少的简报、预约路径、界面范围和依赖，核对门禁后派发。',
+          rules: ['自动校验依赖环与基础参数', '看板支持中文输入，点「/ 命令」设置路径和界面范围'],
+          cmd: 'rex-flow status --repo {{REPO}}'
+        },
+        {
+          id: 3, key: 'coding', name: '3 Coder 并行槽', en: 'Isolated Worktree',
+          sub: '独立 Worktree + 新开 Rex Tab 编码',
+          role: 'lead', roleLabel: 'Lead / Human',
+          desc: '在仓库外创建独立 Git worktree 与 flow/<TASK_ID> 分支，并在新 Rex Tab 中拉起 Codex 或 AGY 执行实现与自测，结束后包装器自动封存交付。',
+          rules: ['受 max_parallel_coders 上限控制，互不干扰', 'Coder 仅获只读 CLI 令牌，禁止修改状态或越界文件'],
+          cmd: 'rex-flow dispatch --repo {{REPO}} T-001 \\\n  --session-id {{SESSION}} \\\n  --cli codex --model {{MODEL}} --effort {{EFFORT}}'
+        },
+        {
+          id: 4, key: 'preparing', name: '4 Prepare 变基', en: 'Candidate Builder',
+          sub: '零冲突变基到最新 main 并生成 CandidateKey',
+          role: 'human', roleLabel: 'Human Gate',
+          desc: '在独立临时变基目录将任务分支变基到最新目标分支，核验变更文件全部落在 owned_paths 内，并计算绑定 (base_sha, head_sha, brief_digest, gate_version) 的不可变 CandidateKey。',
+          rules: ['保留原工作树内的忽略构建缓存（DerivedData / node_modules）', '遇变基冲突自动转 blocked(preparing) 并保留冲突诊断副本'],
+          cmd: 'rex-flow prepare --repo {{REPO}} T-001'
+        },
+        {
+          id: 5, key: 'reviewing', name: '5 Reviewer 跨模型', en: 'Read-only Snapshot',
+          sub: '跨家族只读审查固定补丁',
+          role: 'human', roleLabel: 'Human Gate',
+          desc: '克隆完全隔离的只读快照与 0o400 不可变 diff.patch，强制由不同模型家族（如 Codex 实现 → AGY 审查）以结构化 JSON Schema 输出审查结论。',
+          rules: ['强制跨 CLI 与跨模型家族，禁止自写自审', '无头审查禁调 MCP 与写入工具，异常退回 stalled 可无损重试'],
+          cmd: 'rex-flow review --repo {{REPO}} T-001 --cli agy'
+        },
+        {
+          id: 6, key: 'verifying', name: '6 Verifier 串行槽', en: 'Deterministic Gate',
+          sub: '独占设备锁执行可信验证命令',
+          role: 'human', roleLabel: 'Human Gate',
+          desc: '按队列串行执行项目配置的 verify_cmd。启用 iOS 隔离时须追加 --simulator-udid 并指定获准的专用模拟器。',
+          rules: ['强制检查实际执行测试数 > 0，拒绝空日志蒙混', '验证入口脚本如被候选篡改会立即阻断'],
+          cmd: 'rex-flow verify-next --repo {{REPO}}'
+        },
+        {
+          id: 7, key: 'acceptance', name: '7 UI 验收门禁', en: 'Visual Evidence',
+          sub: '绑定当前 CandidateKey 的界面截图证据',
+          role: 'human', roleLabel: 'Human Gate',
+          desc: '对声明了界面范围或命中界面路径的任务，在验证通过后进入 awaiting_acceptance，须由人工核验多尺寸浅深色截图与交互证据清单后方可放行。',
+          rules: ['manifest 必须严格匹配当前候选 CandidateKey', '代码一旦变更或重新变基，旧验收自动失效'],
+          cmd: 'rex-flow accept-ui --repo {{REPO}} T-002 --manifest /path/to/ui-manifest.json'
+        },
+        {
+          id: 8, key: 'merge', name: '8 人工确认合入', en: 'FF-Only Local Merge',
+          sub: '两步确认固定提交本地快进合入，绝不推送',
+          role: 'human', roleLabel: 'Human Only',
+          desc: '逐条执行。提请后人工核对分支、提交和证据，再将操作号及完整候选键填入 OP_ID 和 CANDIDATE_KEY。确认本地快进合入成功后，才可清理。',
+          rules: ['要求主工作区完全干净，严禁自动 git push', '支持 reconcile --adopt-merged 对账外部已合入分支'],
+          cmd: 'rex-flow request-merge --repo {{REPO}} T-001\nrex-flow merge --repo {{REPO}} T-001 --op-id "$OP_ID" --confirm "$CANDIDATE_KEY"\nrex-flow cleanup --repo {{REPO}} T-001'
+        }
+      ];
+
+      const COMMANDS = [
+        {
+          cat: 'setup', name: 'rex-flow init', role: 'human',
+          desc: '在仓库外注册项目。默认目标分支为 main，首次注册后需用可信外部预设配置 verify_cmd。',
+          cmd: 'rex-flow init --repo {{REPO}}'
+        },
+        {
+          cat: 'setup', name: 'rex-flow doctor', role: 'human',
+          desc: '只读环境体检：检查 git、rex、agy、codex 版本、项目状态目录与隔离配置。',
+          cmd: 'rex-flow doctor --repo {{REPO}}'
+        },
+        {
+          cat: 'setup', name: 'rex-flow workspace', role: 'lead',
+          desc: '创建或聚焦原生三窗格 Rex Tab（board3：录入+架构+列表；lead3：Lead+架构+列表）。',
+          cmd: 'rex-flow workspace --repo {{REPO}} --session-id {{SESSION}} --mode board3'
+        },
+        {
+          cat: 'setup', name: 'rex-flow web', role: 'lead',
+          desc: '启动本地只读网页。Mac 可选 --leaf，仅人工可显式开启 --allow-add 图文录入。完整链接请勿分享。',
+          cmd: 'rex-flow web --repo {{REPO}}'
+        },
+        {
+          cat: 'setup', name: 'rex-flow board', role: 'lead',
+          desc: '在当前终端打开响应式图形看板，支持 --panel all|composer|arch|tasks 与 --once --plain。',
+          cmd: 'rex-flow board --repo {{REPO}}'
+        },
+        {
+          cat: 'run', name: 'rex-flow add', role: 'lead',
+          desc: '登记新任务、预约允许修改路径（可多次传 --owned-path）、声明依赖与 UI 验收范围。',
+          cmd: 'rex-flow add --repo {{REPO}} "实现新功能" \\\n  --brief "具体需求与验收标准" \\\n  --owned-path "src/feature" \\\n  --ui-scope none'
+        },
+        {
+          cat: 'setup', name: 'rex-flow watch-lead', role: 'lead',
+          desc: '绑定专用 Lead 窗格并监听新事件。首次跳过历史，支持 --consumer、--from-seq 和 --once。先核对目标，命中会提交提示。',
+          cmd: 'rex-flow --repo {{REPO}} watch-lead --session-id {{SESSION}} \\\n  --lead-block "block:替换为完整Lead窗格ID" \\\n  --events created,ready_to_merge,blocked,stalled --debounce 3 --poll-timeout 5'
+        },
+        {
+          cat: 'run', name: 'rex-flow update', role: 'lead',
+          desc: '仅补全无活动尝试的 queued 任务。清空选项为 --clear-owned-paths、--clear-shared-resources、--clear-depends-on。空路径会独占仓库。',
+          cmd: 'rex-flow --repo {{REPO}} update T-002 --title "导出筛选结果" \\\n  --brief "只导出筛选记录，补空结果测试" --owned-path src/export.py \\\n  --owned-path tests/test_export.py --shared-resource export_schema --depends-on T-001 --ui-scope none'
+        },
+        {
+          cat: 'run', name: 'rex-flow dispatch', role: 'lead',
+          desc: '为任务创建/复用独立 worktree，并在新 Rex Tab 中派发 Coder（支持 --note 注入本轮补充说明）。',
+          cmd: 'rex-flow dispatch --repo {{REPO}} T-001 \\\n  --session-id {{SESSION}} \\\n  --cli codex --model {{MODEL}} --effort {{EFFORT}}'
+        },
+        {
+          cat: 'run', name: 'rex-flow prepare', role: 'human',
+          desc: '核对交付范围、基于最新目标分支变基并生成固定 CandidateKey，流转至 reviewing。',
+          cmd: 'rex-flow prepare --repo {{REPO}} T-001'
+        },
+        {
+          cat: 'run', name: 'rex-flow review', role: 'human',
+          desc: '对固定候选执行跨模型只读审查（只读克隆快照 + 不可变 diff.patch + 结构化 JSON Schema）。',
+          cmd: 'rex-flow review --repo {{REPO}} T-001 --cli agy'
+        },
+        {
+          cat: 'run', name: 'rex-flow verify-next', role: 'human',
+          desc: '串行验证下一项。启用 iOS 隔离时须追加 --simulator-udid 并指定专用设备。',
+          cmd: 'rex-flow verify-next --repo {{REPO}}'
+        },
+        {
+          cat: 'run', name: 'rex-flow accept-ui', role: 'human',
+          desc: '为带界面变更的任务提交人工核验后的 UI 验收证据清单，流转至 ready_to_merge。',
+          cmd: 'rex-flow accept-ui --repo {{REPO}} T-002 --manifest /path/to/ui-manifest.json'
+        },
+        {
+          cat: 'recover', name: 'rex-flow reopen', role: 'lead',
+          desc: '将 blocked / verify_queued / awaiting_acceptance / ready_to_merge 任务合规打回修复，保留原工作树。',
+          cmd: 'rex-flow reopen --repo {{REPO}} T-002 --reason "修复审查意见与实测发现的问题"'
+        },
+        {
+          cat: 'recover', name: 'rex-flow seal', role: 'lead',
+          desc: '若 Coder 已在工作树干净提交但包装器中断落入 stalled(coding)，校验后补封存交付。',
+          cmd: 'rex-flow seal --repo {{REPO}} T-002'
+        },
+        {
+          cat: 'merge', name: 'rex-flow request-merge / merge', role: 'human',
+          desc: '两步人工确认本地快进合并固定候选提交，严格校验主工作区干净，绝不自动推送远端。',
+          cmd: 'rex-flow request-merge --repo {{REPO}} T-001\nrex-flow merge --repo {{REPO}} T-001 --op-id "$OP_ID" --confirm "$CANDIDATE_KEY"'
+        },
+        {
+          cat: 'merge', name: 'rex-flow reconcile', role: 'human',
+          desc: '按本地 Git 实际状态核对中断的合入操作；加 --adopt-merged 可将外部手动合入的分支合规对账至 merged。',
+          cmd: 'rex-flow reconcile --repo {{REPO}} --adopt-merged'
+        },
+        {
+          cat: 'merge', name: 'rex-flow cleanup', role: 'human',
+          desc: '移除已合入或已取消任务的临时工作树，保留分支。请先核对工作树中的忽略项。',
+          cmd: 'rex-flow cleanup --repo {{REPO}} T-001'
+        },
+        {
+          cat: 'setup', name: 'rex-flow status / show / events', role: 'read',
+          desc: '只读查询全部任务列表、单任务详情或按序读取审计事件流（所有角色可用）。',
+          cmd: 'rex-flow status --repo {{REPO}}\nrex-flow show --repo {{REPO}} T-001\nrex-flow events --repo {{REPO}}'
+        }
+      ];
+
+      // State persistence
+      const STORAGE_CFG = 'rexflow_docs_cfg_v1';
+      const STORAGE_THEME = 'rexflow_docs_theme_v1';
+      let cfg = { ...DEFAULTS };
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_CFG) || 'null');
+        if (saved && typeof saved === 'object') cfg = { ...DEFAULTS, ...saved };
+      } catch {}
+
+      function applyTemplate(tpl) {
+        return tpl
+          .replaceAll('{{REPO}}', cfg.repo || DEFAULTS.repo)
+          .replaceAll('{{SESSION}}', cfg.session || DEFAULTS.session)
+          .replaceAll('{{MODEL}}', cfg.model || DEFAULTS.model)
+          .replaceAll('{{EFFORT}}', cfg.effort || DEFAULTS.effort);
+      }
+
+      function refreshAllTemplates() {
+        document.querySelectorAll('code[data-tpl]').forEach((el) => {
+          el.textContent = applyTemplate(el.getAttribute('data-tpl'));
+        });
+      }
+
+      // Theme
+      function setTheme(mode) {
+        document.documentElement.setAttribute('data-theme', mode);
+        try { localStorage.setItem(STORAGE_THEME, mode); } catch {}
+        const label = mode === 'dark' ? '切换浅色' : '切换深色';
+        const mobileLabel = mode === 'dark' ? '浅色' : '深色';
+        document.getElementById('themeBtn').textContent = label;
+        document.getElementById('themeBtnMobile').textContent = mobileLabel;
+      }
+      const savedTheme = (() => { try { return localStorage.getItem(STORAGE_THEME); } catch { return null; } })();
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      setTheme(savedTheme || (prefersDark ? 'dark' : 'light'));
+
+      function toggleTheme() {
+        const cur = document.documentElement.getAttribute('data-theme');
+        setTheme(cur === 'dark' ? 'light' : 'dark');
+      }
+      document.getElementById('themeBtn').addEventListener('click', toggleTheme);
+      document.getElementById('themeBtnMobile').addEventListener('click', toggleTheme);
+
+      // Mobile drawer
+      const sidebar = document.getElementById('sidebar');
+      const scrim = document.getElementById('scrim');
+      function closeMenu() { sidebar.classList.remove('open'); scrim.classList.remove('show'); }
+      document.getElementById('menuBtn').addEventListener('click', () => {
+        sidebar.classList.add('open');
+        scrim.classList.add('show');
+      });
+      scrim.addEventListener('click', closeMenu);
+      sidebar.querySelectorAll('.nav-link').forEach((a) => a.addEventListener('click', closeMenu));
+
+      // Config inputs
+      const inputs = {
+        repo: document.getElementById('cfgRepo'),
+        session: document.getElementById('cfgSession'),
+        model: document.getElementById('cfgModel'),
+        effort: document.getElementById('cfgEffort')
+      };
+      function syncInputs() {
+        inputs.repo.value = cfg.repo;
+        inputs.session.value = cfg.session;
+        inputs.model.value = cfg.model;
+        inputs.effort.value = cfg.effort;
+      }
+      syncInputs();
+
+      Object.entries(inputs).forEach(([k, el]) => {
+        el.addEventListener('input', () => {
+          cfg[k] = el.value.trim() || DEFAULTS[k];
+          try { localStorage.setItem(STORAGE_CFG, JSON.stringify(cfg)); } catch {}
+          refreshAllTemplates();
+        });
+      });
+
+      document.getElementById('resetCfgBtn').addEventListener('click', () => {
+        cfg = { ...DEFAULTS };
+        try { localStorage.removeItem(STORAGE_CFG); } catch {}
+        syncInputs();
+        refreshAllTemplates();
+      });
+
+      // Viewport preview renderer
+      const boardMockup = document.getElementById('boardMockup');
+      const VIEWS = {
+        board3: ['board', '三窗格，左上录入，右上八站流程，下方任务列表和详情'],
+        single: ['desktop', 'Mac 单窗，六张任务卡与冲突文件详情'],
+        phone: ['phone', '手机总览，八站蛇形流程与四张任务卡']
+      };
+
+      function renderView(key) {
+        const [name, description] = VIEWS[key];
+        const link = document.createElement('a');
+        link.href = 'tui-board-shots/' + name + '.png';
+        const image = document.createElement('img');
+        image.src = link.href;
+        image.alt = description;
+        image.className = key;
+        link.append(image);
+        boardMockup.replaceChildren(link);
+      }
+      renderView('board3');
+      document.querySelectorAll('#board-ui .tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#board-ui .tab-btn').forEach((b) => {
+            b.classList.remove('active');
+            b.setAttribute('aria-selected', 'false');
+          });
+          btn.classList.add('active');
+          btn.setAttribute('aria-selected', 'true');
+          renderView(btn.dataset.view);
+        });
+      });
+
+      // 8-station interactive diagram
+      const stationGrid = document.getElementById('stationGrid');
+      const stationDetail = document.getElementById('stationDetail');
+      let activeStation = 1;
+
+      function renderStations() {
+        stationGrid.innerHTML = STATIONS.map((s) => `
+          <button type="button" class="station-btn ${s.id === activeStation ? 'active' : ''}" data-sid="${s.id}">
+            <div class="st-top"><span>STATION 0${s.id}</span><span>${s.en}</span></div>
+            <div class="st-name">${s.name}</div>
+            <div class="st-sub">${s.sub}</div>
+          </button>
+        `).join('');
+
+        stationGrid.querySelectorAll('.station-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeStation = Number(btn.dataset.sid);
+            renderStations();
+          });
+        });
+
+        const cur = STATIONS.find((s) => s.id === activeStation);
+        const roleCls = cur.role === 'human' ? 'pill-human' : 'pill-lead';
+        stationDetail.innerHTML = `
+          <div style="font-family:var(--font-mono);font-size:11px;color:var(--ink-muted);">STATION 0${cur.id} · ${cur.en}</div>
+          <h3 style="font-size:1.3rem;margin-top:4px;">${cur.name}</h3>
+          <div class="pill-row">
+            <span class="pill ${roleCls}">权限：${cur.roleLabel}</span>
+            <span class="pill">状态键：${cur.key}</span>
+          </div>
+          <p style="margin:0 0 14px;color:var(--ink-secondary);font-size:0.93rem;">${cur.desc}</p>
+          <ul style="margin:0 0 16px;padding-left:18px;font-size:0.87rem;color:var(--ink-secondary);display:flex;flex-direction:column;gap:5px;">
+            ${cur.rules.map((r) => `<li>${r}</li>`).join('')}
+          </ul>
+          <div class="code-card" style="margin:0;">
+            <div class="code-top">
+              <span class="code-label">典型命令</span>
+              <button class="copy-btn" type="button" data-copy>复制</button>
+            </div>
+            <pre><code data-tpl="${cur.cmd.replaceAll('"', '&quot;')}"></code></pre>
+          </div>
+        `;
+        refreshAllTemplates();
+      }
+      renderStations();
+
+      // Command reference list
+      const cmdList = document.getElementById('cmdList');
+      const cmdSearch = document.getElementById('cmdSearch');
+      let activeCat = 'all';
+
+      function roleBadge(role) {
+        if (role === 'human') return '<span class="pill pill-human">human 专属</span>';
+        if (role === 'lead') return '<span class="pill pill-lead">lead / human</span>';
+        return '<span class="pill">全角色只读</span>';
+      }
+
+      function renderCommands() {
+        const q = (cmdSearch.value || '').trim().toLowerCase();
+        const items = COMMANDS.filter((c) => {
+          if (activeCat !== 'all' && c.cat !== activeCat) return false;
+          if (!q) return true;
+          return (c.name + ' ' + c.desc + ' ' + c.cmd).toLowerCase().includes(q);
+        });
+
+        if (!items.length) {
+          cmdList.innerHTML = '<div class="card"><p style="margin:0;">没有匹配的命令，请更换关键词。</p></div>';
+          return;
+        }
+
+        cmdList.innerHTML = items.map((c) => `
+          <div class="cmd-item">
+            <div class="cmd-item-head">
+              <span class="cmd-name">${c.name}</span>
+              ${roleBadge(c.role)}
+            </div>
+            <p class="cmd-desc">${c.desc}</p>
+            <div class="code-card">
+              <div class="code-top">
+                <span class="code-label">shell</span>
+                <button class="copy-btn" type="button" data-copy>复制</button>
+              </div>
+              <pre><code data-tpl="${c.cmd.replaceAll('"', '&quot;')}"></code></pre>
+            </div>
+          </div>
+        `).join('');
+        refreshAllTemplates();
+      }
+      renderCommands();
+
+      document.querySelectorAll('#cmdTabs .tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#cmdTabs .tab-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          activeCat = btn.dataset.cat;
+          renderCommands();
+        });
+      });
+      cmdSearch.addEventListener('input', renderCommands);
+
+      // Copy handler (delegated)
+      document.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-copy]');
+        if (!btn) return;
+        const card = btn.closest('.code-card');
+        const code = card && card.querySelector('code');
+        if (!code) return;
+        const text = code.textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        const prev = btn.textContent;
+        btn.textContent = '已复制';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = prev;
+          btn.classList.remove('copied');
+        }, 1400);
+      });
+
+      // Scroll reveal & active nav spy
+      const revealEls = document.querySelectorAll('[data-reveal]');
+      if ('IntersectionObserver' in window) {
+        const ro = new IntersectionObserver((entries) => {
+          entries.forEach((en) => {
+            if (en.isIntersecting) {
+              en.target.classList.add('in');
+              ro.unobserve(en.target);
+            }
+          });
+        }, { threshold: 0.06 });
+        revealEls.forEach((el) => ro.observe(el));
+
+        const sections = document.querySelectorAll('main > section[id]');
+        const navLinks = Array.from(document.querySelectorAll('.sidebar .nav-link'));
+        const spy = new IntersectionObserver((entries) => {
+          entries.forEach((en) => {
+            if (en.isIntersecting) {
+              const id = '#' + en.target.id;
+              navLinks.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === id));
+            }
+          });
+        }, { rootMargin: '-25% 0px -65% 0px' });
+        sections.forEach((s) => spy.observe(s));
+      } else {
+        revealEls.forEach((el) => el.classList.add('in'));
+      }
+
+      refreshAllTemplates();
+    })();
+  </script>
+</body>
+</html>

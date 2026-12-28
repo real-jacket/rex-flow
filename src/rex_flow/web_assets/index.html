@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>rex-flow · 实时看板</title>
+<link rel="stylesheet" href="/board.css">
+<script defer src="/board.js"></script>
+<header><div class="bar">
+<div class="name"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#315ae3"/><path d="M6 20 14 8h5l-8 12zm6 4 10-15 3 4-7 11z" fill="white"/></svg>rex-flow</div>
+<div class="row"><span id="sync" class="dim" role="status">正在连接</span>
+<button class="link" id="refresh">刷新</button></div>
+</div></header>
+<main>
+<div class="hero row spread"><div><h1 id="project">项目看板</h1>
+<div class="branch row"><i data-i="branch"></i><span id="branch"></span><span class="sep"></span><span id="mode"></span></div></div>
+<button class="primary" id="add" hidden><i data-i="plus"></i>新建任务</button></div>
+<p class="notice" id="notice" role="status" hidden></p>
+<div id="flow" class="pipeline" role="group" aria-label="按流程站点筛选任务"></div>
+<div class="workspace">
+<section><div class="row spread tools"><h2>任务列表 <span class="total" id="count" aria-live="polite"></span></h2><div id="filters" class="row filters"></div></div>
+<div id="tasks"></div></section>
+<section id="detail"><div class="row spread tools"><h2>任务详情</h2><span class="dim" id="step"></span></div><div class="sheet" id="info"></div></section>
+</div>
+<div id="mini"></div>
+</main>
+<dialog id="viewer" aria-labelledby="viewTitle"><div id="pocket"><div class="row spread tools"><h2 id="viewTitle">任务详情</h2><button class="close" aria-label="关闭详情"><i data-i="x"></i></button></div>
+<p class="notice sync-warning" role="status" hidden>刷新失败，详情可能已过期。正在重试…</p>
+<div id="smallInfo"></div></div></dialog>
+<dialog id="editor" aria-labelledby="editTitle">
+<form id="draft"><div class="row spread"><h2 id="editTitle">新建任务</h2><button type="button" class="close" aria-label="关闭录入"><i data-i="x"></i></button></div>
+<p class="notice sync-warning" role="status" hidden>连接中断，草稿仍在本页。请等待连接恢复后再提交。</p>
+<label for="title">任务标题</label><input id="title" placeholder="要完成什么？" autocomplete="off" required maxlength="200">
+<label for="brief">简报</label><textarea id="brief" placeholder="补充背景、目标和验收条件" rows="4" maxlength="16000"></textarea>
+<label for="paths">预约路径</label>
+<textarea id="paths" placeholder="每行一个仓库相对路径" rows="2"></textarea>
+<small id="range">未填路径，派发时独占仓库</small>
+<label for="scope">界面范围</label>
+<select id="scope"><option value="none">无额外声明</option><option value="ios">iOS</option><option value="web">Web</option><option value="v8">v8 设计稿</option><option value="design_spec">设计规范</option></select>
+<input type="file" multiple id="files"><label for="files" class="upload"><i data-i="clip"></i>选择图片或文件</label>
+<div id="picked" aria-live="polite"></div>
+<p>最多 12 个附件，合计 64 MiB。提交后保存到项目的私有任务库，已开启的 Lead 监听可能收到通知。</p>
+<div id="error" role="alert"></div>
+<button type="submit" class="primary">加入任务队列</button>
+</form></dialog>
+</html>
