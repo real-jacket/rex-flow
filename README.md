@@ -1,41 +1,45 @@
 # rex-flow
 
-在 [Rex](https://www.superlogical.com/rex) 里管理多个 AI 编程任务。你在 Mac 或 iPhone 上写需求、贴截图，Lead 对话负责补全任务和派发。每个任务在独立的 Git 工作树中开发，经过另一种模型审查、串行测试和必要的界面验收，最后由你确认合入本地分支。
+**English** · [简体中文](README.zh-CN.md)
 
-[安装与试用](#安装与试用) · [绑定 Lead](#绑定-lead) · [操作手册](docs/USAGE.md) · [手机看板](docs/tui-board-shots/tasks-mobile.png) · [Web 看板](docs/rex-web-desktop.png)
+rex-flow is a community **[Rex](https://www.superlogical.com/rex) Lua plugin and companion Python CLI** for managing coding agents from your Mac or iPhone. Add a task with a screenshot, let a Lead conversation dispatch the work, and review the exact commit before it lands on your local branch.
 
-![终端任务列表和详情并排显示，可按状态筛选并查看当前任务的下一步操作](docs/tui-board-shots/tasks-desktop.png)
+[Quick start](#quick-start) · [Install the plugin](#install-the-rex-plugin) · [Connect a Lead](#connect-a-lead) · [User guide](docs/USAGE.md) · [Mobile board](docs/tui-board-shots/tasks-mobile.png) · [Web board](docs/rex-web-desktop.png)
 
-## 从录入到合入
+![Terminal board with a filterable task list on the left and the selected task, its evidence and next steps on the right](docs/tui-board-shots/tasks-desktop.png)
 
-以「给搜索框加一个清空按钮」为例，你可以先在看板上传一张截图。Lead 读完需求后补上验收条件，预约搜索组件和测试文件。其他任务可以在不争用这些文件和共享资源的前提下并行开发。你可以从任务详情查看当前提交、受阻原因、审查结果和下一步命令。
+The terminal board and Rex actions currently use Chinese labels. The [English guide](docs/USAGE.md) pairs key labels with their English meanings.
+
+## How a task reaches your branch
+
+Suppose you want a clear button in a search field. Drop a screenshot into the board and describe the behavior. The Lead can fill in the acceptance criteria and reserve the component and its tests. A Coder works in a separate Git worktree. A different model family reviews the resulting patch, and the verifier runs your project's tests.
 
 ```mermaid
 flowchart TD
-    A["终端看板 · CLI · 允许录入的 Web 看板"] --> B["本机项目队列 · SQLite"]
-    B -->|监听器汇总任务提醒| C["Lead 对话"]
-    C -->|补全需求与预约路径| B
-    C -->|派发| D["Coder · 独立 Git 工作树"]
-    D --> E["核对变更范围，变基并固定候选提交"]
-    E --> F["Reviewer · 跨模型只读审查"]
-    F -->|通过| G["Verifier · 串行运行项目测试"]
-    F -->|需修改，重新派发| D
-    G -->|涉及界面| H["人工验收界面"]
-    G -->|无需界面验收| I["待确认"]
+    A["Terminal board, CLI or write-enabled web board"] --> B["Local project queue · SQLite"]
+    B -->|Batched notifications| C["Lead conversation"]
+    C -->|Refine the brief and reserve paths| B
+    C -->|Dispatch| D["Coder · isolated Git worktree"]
+    D --> E["Check scope, rebase and pin the commit"]
+    E --> F["Reviewer · read-only cross-model review"]
+    F -->|Changes requested| D
+    F -->|Approved| G["Verifier · run tests in sequence"]
+    G -->|UI changes| H["Human UI acceptance"]
+    G -->|No UI acceptance required| I["Ready to merge"]
     H --> I
-    I -->|人工核对候选| J["本地快进合入"]
+    I -->|Human confirmation| J["Local fast-forward merge"]
 ```
 
-- **任务隔离**　派发前检查依赖、预约路径和共享资源。未填路径时，该任务独占仓库。默认同时运行 1 个 Coder。
-- **证据对应到提交**　审查、测试和验收绑定同一候选。目标分支或候选提交变化后，旧批准不能直接复用。
-- **人工保留决定权**　Lead 可以派发和提请合入。设计批准、界面验收和最终合入由人确认。合入只执行本地 `ff-only`，不会自动推送远端。
+- **Parallel work has boundaries.** Dispatch checks dependencies, paths and shared resources. A task with no reserved paths takes exclusive access to the repository. The default limit is one active Coder.
+- **Evidence follows the commit.** Review, verification and acceptance refer to one candidate. Moving the target branch or changing the candidate invalidates the previous approval.
+- **You decide what lands.** The Lead can request a merge. A human approves design changes, accepts UI evidence and confirms the merge. rex-flow only fast-forwards the local branch and never pushes automatically.
 
-## 安装与试用
+## Quick start
 
-在 Mac 上准备 Git 和 Python 3.14。以下示例使用 GitHub SSH 克隆。基础命令和纯文本快照只用 Python 标准库，交互式看板使用 Textual 和 Rich。
+On macOS, install Git and Python 3.14. The basic CLI and plain-text snapshot use the Python standard library. The interactive board uses Textual and Rich.
 
 ```bash
-git clone git@github.com:real-jacket/rex-flow.git
+git clone https://github.com/real-jacket/rex-flow.git
 cd rex-flow
 python3.14 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
@@ -43,68 +47,83 @@ export PATH="$PWD/.venv/bin:$PWD/bin:$PATH"
 rex-flow --help
 ```
 
-上面的 `PATH` 只在当前终端生效。长期使用可将安装目录下的 `bin` 加入 shell 的 `PATH`，保留同级 `.venv` 供看板自动加载。
+The export applies to this shell. For regular use, add the checkout's `bin` directory to your shell's `PATH`. Keep `.venv` next to `bin` so the interactive launcher can find it.
 
-### 在临时项目中试一条任务
+### Try one task without an agent
 
-这段示例会新建一个临时 Git 仓库和独立状态目录。无需绑定 Lead 或登录模型服务，也不会启动 Agent。
+This creates a temporary Git repository with its own state directory. You can try the board without connecting a Lead or signing in to a model provider.
 
 ```bash
 (
   set -e
   demo="$(mktemp -d)"
-  echo "演示目录 $demo"
+  echo "Demo directory $demo"
   git init -q -b main "$demo/project"
   cd "$demo/project"
-  git -c user.name=Demo -c user.email=demo@example.invalid commit -q --allow-empty -m "初始提交"
+  git -c user.name=Demo -c user.email=demo@example.invalid commit -q --allow-empty -m "Initial commit"
   export REX_FLOW_STATE_DIR="$demo/state"
   rex-flow init --target-ref main
-  rex-flow add "给搜索框加一个清空按钮" --owned-path web/search --ui-scope web
+  rex-flow add "Add a clear button to the search field" --owned-path web/search --ui-scope web
   rex-flow board
 )
 ```
 
-看到 `T-001` 处于「待派发」就说明录入成功。按 `i` 新建下一条，首行写标题，`Ctrl+J` 换行补充简报，`Enter` 入队。按 `Esc` 返回列表，`q` 退出。只想查看快照可将最后一条命令换成 `rex-flow board --once --plain`。退出后演示数据保留在打印出的临时目录中。
+Look for `T-001` marked **待派发** (queued). Press `i` to start another task, type a title, use `Ctrl+J` for a multiline brief and press `Enter` to queue it. Press `Esc` to return to the list and `q` to quit. The demo stays in the printed directory. For a one-time snapshot, replace the last command with `rex-flow board --once --plain`.
 
-## 绑定 Lead
+## Install the Rex plugin
 
-**Rex 分组决定对话放在哪里，Git 工作树决定任务属于哪个项目。** 单独运行 `rex-flow board` 可以查看和录入任务。需要自动提醒 Lead 时，再按下面的步骤绑定。
+The Lua module registers seven [custom actions](https://www.superlogical.com/rex/docs/customize/actions) on the Rex host. Python runs the board in ordinary terminal panes. This integration works with Rex 1.0.1 and does not require the experimental Block Plugin API.
 
-1. 按[原生命令面板接入说明](docs/USAGE.md#rex-actions)加载 Lua 插件。在 Mac 的 Rex 中按 `⇧⌘P`，搜索「打开任务看板」。
-2. **已有专用对话**可直接使用当前对话，或依次选分组和窗格。向导从对话工作目录识别 Git 主工作树。对话位于仓库外时，再手动选择项目。**新建对话**则先选项目、Agent 和已有或新建的分组。
-3. 核对完整目录、目标分支和待处理任务数，再确认绑定。全局 Lead 也要按项目授权。只想浏览已登记项目时，选择「仅查看看板」。
-4. 在 `board3` 的左上窗格录入任务，右上查看流程，下方查看任务列表。Mac 可拖入图片，iPhone 可切到录入窗格后用 Rex 的 Compose 发送图文。
+After the quick start, use `pwd` in the checkout to get the absolute path. Add this snippet once to [Rex's configuration file](https://www.superlogical.com/rex/docs/customize/config) on the host, usually `~/.config/rex/init.lua`. Replace the example path.
 
-托管监听会合并短时间内的提醒，等待专用对话离开焦点并报告空闲后再发送。请勿在该对话保留未发草稿。对话离线或需要交接时，使用「管理 Lead」或先运行 `rex-flow lead status`。[查看绑定与恢复步骤](docs/USAGE.md#lead-setup)
+```lua
+local root = "/absolute/path/to/rex-flow"
+dofile(root .. "/lua/rex_flow_plugin.lua").setup {
+    bin = root .. "/bin/rex-flow",
+}
+```
 
-## 接入实际项目
+Run `rex --autostart=false config check` first. If the check succeeds, run `rex config reload` on the same host. Search for `rex-flow` in the command palette. See the [action list and troubleshooting guide](docs/USAGE.md#rex-actions).
 
-完整的跨模型流程需要本机可用的 Rex、Codex CLI（`codex`）和 Antigravity CLI（`agy`）。Lead 也可使用 Claude Code。目标分支应已有至少一次提交。
+## Connect a Lead
+
+A **Rex group** determines where the conversation lives. The **Git worktree** determines which project owns the tasks. You can use the board on its own or connect a dedicated agent conversation to receive task notifications.
+
+1. In Rex on Mac, press `⇧⌘P` and search for **打开任务看板** (Open task board).
+2. Use the current conversation or choose a group and an existing pane. The wizard identifies the project from that conversation's working directory. If it is outside Git, select the project manually. To start a new conversation, choose a project, an agent and an existing or new group.
+3. Check the full path, target branch and pending task count before confirming. A global Lead requires authorization for each project. Choose **仅查看看板** (View only) to browse a registered project without binding a Lead.
+4. In `board3`, enter tasks at the top left, follow the pipeline at the top right and browse tasks below. Drag images into the composer on Mac or use Rex Compose in the input pane on iPhone.
+
+The managed listener batches notifications and waits until the Lead reports idle and its pane is out of focus. Keep that pane free of unsent drafts. To reconnect or hand off, use **管理 Lead** (Manage Lead) or check `rex-flow lead status`. See [Lead setup and recovery](docs/USAGE.md#lead-setup).
+
+## Use your own project
+
+The full workflow uses Rex, Codex CLI (`codex`) and Antigravity CLI (`agy`) on the host. Claude Code can also serve as Lead. Start from a local branch with at least one commit.
 
 ```bash
-# 在要管理的项目根目录中运行，main 换成实际目标分支
+# Run at the root of the project you want to manage. Adjust the branch name.
 rex-flow init --target-ref main
 rex-flow doctor
 rex-flow board
 ```
 
-首次注册后，**先配置项目测试命令再派发**。默认 `verify_cmd` 为空，验证阶段会阻止继续。请人工核对[外部预设和验证要求](docs/USAGE.md#verification-policy)，特别是工程路径、共享资源和 iOS 隔离规则。
+**Configure a trusted test command before dispatching work.** A new project has an empty `verify_cmd`, which blocks verification. Check the [external policy and verification requirements](docs/USAGE.md#verification-policy), including shared resources, project paths and any iOS isolation rules.
 
-| 阶段 | 谁来操作 | 常用命令 |
+| Stage | Who acts | Commands |
 | --- | --- | --- |
-| 录入与派发 | 人或 Lead | `add`、`update`、`dispatch`。涉及设计规范时，先由人执行 `approve-design` |
-| 准备与检查 | 人发起，工具执行 | `prepare`、`review`、`verify-next`，按需 `accept-ui` |
-| 合入与清理 | 人或 Lead 提请，人确认 | `request-merge` → 核对操作号和候选键 → `merge` → `cleanup` |
+| Plan and dispatch | Human or Lead | `add`, `update`, `dispatch`. A human runs `approve-design` first when required. |
+| Prepare and check | Human initiates each check | `prepare`, `review`, `verify-next`, then `accept-ui` when required |
+| Merge and clean up | Human or Lead requests, human confirms | `request-merge` → inspect the operation ID and candidate key → `merge` → `cleanup` |
 
-项目配置、SQLite 状态、附件副本、工作树和审查证据默认存放在 `~/.local/state/rex-flow/<project_id>/`。同一项目的面板和监听应使用相同的状态根目录。不要分享 Web 看板的完整授权链接。
+Project configuration, SQLite state, attachment copies, worktrees and review evidence live under `~/.local/state/rex-flow/<project_id>/` by default. Use the same state root for the board and listener. Keep the full web board URL private.
 
-## 开发与文档
+## Documentation and development
 
-- [操作手册](docs/USAGE.md)涵盖命令、附件、快捷键、故障恢复和合入流程。克隆后可在浏览器打开 [docs/index.html](docs/index.html) 查阅交互版。
-- [Lead 操作指南](skills/rex-flow-lead/SKILL.md)说明角色分工和交接要求。[看板截图](docs/tui-board-shots/README.md)展示不同终端尺寸的布局。
-- [Python 核心](src/rex_flow/)负责调度、Git 操作、状态存储和看板。[Lua 插件](lua/)负责 Rex 命令面板、对话选择和客户端交互。
+- [User guide](docs/USAGE.md) covers shortcuts, attachments, agent handoff, recovery and merges. [中文操作手册](docs/USAGE.zh-CN.md) and the [interactive handbook](docs/index.html) are available in Chinese.
+- [Lead instructions](skills/rex-flow-lead/SKILL.md) and the [screenshot gallery](docs/tui-board-shots/README.md) are in Chinese.
+- The [Python package](src/rex_flow/) handles scheduling, Git, storage and boards. The [Lua integration](lua/) connects Rex actions, panes and conversations.
 
-在 rex-flow 仓库根目录运行完整测试集。
+Run the full test suite from the rex-flow checkout with the Rex CLI available.
 
 ```bash
 .venv/bin/python -m unittest discover -s tests -q
