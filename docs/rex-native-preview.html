@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>只读任务看板预览 · rex-flow</title>
+<style>
+* { box-sizing: border-box }
+body { margin:0; color:#1a2732; background:#f6f7f8; font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif }
+main { width:min(100% - 64px,1300px); margin:clamp(20px,5vw,70px) auto }
+header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; color:#475669; font:14px/1.4 ui-monospace,Menlo,monospace }
+header b { font-size:18px; color:#0c6277 }
+h1 { margin:26px 0 4px; font-size:clamp(25px,3.1vw,38px); line-height:1.35; letter-spacing:-.025em }
+p { margin:0; color:#4c5a68; text-wrap:pretty }
+nav { display:flex; gap:4px 20px; flex-wrap:wrap; border-bottom:1px solid #c8d2da; margin:22px 0 20px }
+button { font:inherit; color:#505f70; background:transparent; border:0; padding:10px 4px; border-bottom:3px solid transparent; cursor:pointer }
+button:hover,button[aria-pressed=true] { color:#005b71; border-color:#09718b }
+button:focus-visible { outline:3px solid #09718b; outline-offset:2px }
+figure { margin:0 }
+figcaption { margin:0 0 16px; font-size:15px; color:#344756 }
+figcaption b { font-family:ui-monospace,Menlo,monospace; margin-right:14px }
+.viewport { overflow:auto; background:#0e151e; border-radius:9px; padding:18px; max-width:100%; margin:auto }
+svg { min-width:min(100%,432px); width:100%; display:block; fill:#e3eaf2; font:15px Menlo,"SFMono-Regular","PingFang SC",monospace }
+.wide svg { min-width:1010px }
+.medium svg { min-width:620px }
+footer { margin-top:20px; color:#546372; font-size:14px }
+@media (max-width:700px) {
+  main { width:calc(100% - 24px); margin-top:18px }
+  header { font-size:12px }
+  h1 { margin-top:16px }
+  nav { margin:12px 0; gap:0 12px }
+  button { font-size:14px; padding:10px 0; min-height:44px }
+  p,figcaption { font-size:14px }
+  .viewport { padding:10px 6px }
+}
+</style>
+</head>
+<body>
+<main>
+<header><b>rex-flow</b><span>Rex Server 1.1.0-preview.4</span></header>
+<h1>只读任务看板</h1>
+<p>这是从 Rex 的 Lua Block 导出的静态画面。切换视图，比较同一组任务在不同窗格里的排布。</p>
+<nav aria-label="选择看板画面">
+<button type="button" aria-controls="desktop" aria-pressed="true">桌面分栏</button>
+<button type="button" aria-controls="laptop" aria-pressed="false">分屏列表</button>
+<button type="button" aria-controls="mobile" aria-pressed="false">窄屏列表</button>
+<button type="button" aria-controls="detail" aria-pressed="false">窄屏详情</button>
+<button type="button" aria-controls="review" aria-pressed="false">待确认</button>
+</nav>
+<div aria-live="polite">
+<figure id="desktop">
+<figcaption><b>140 × 24</b>左侧选择 T-011，右侧同步显示变基冲突的文件名和任务简报。</figcaption>
+<div class="viewport wide" style="width:1296px" tabindex="0" aria-label="终端画面，超出宽度时可左右滚动">
+<svg viewBox="0 0 1260 480" role="img" aria-label="桌面分栏，140 列 24 行。左侧选择 T-011，右侧同步显示变基冲突的文件名和任务简报。" xmlns="http://www.w3.org/2000/svg">
+<text x="9" y="15" fill="#38bdf8" font-weight="bold" textLength="99" lengthAdjust="spacingAndGlyphs">demo / main</text>
+<text x="1161" y="15" fill="#94a3b8" textLength="90" lengthAdjust="spacingAndGlyphs">只读 · #12</text>
+<text x="9" y="55" fill="#38bdf8" font-weight="bold" textLength="81" lengthAdjust="spacingAndGlyphs">› 全部 12</text>
+<text x="117" y="55" fill="#94a3b8" textLength="72" lengthAdjust="spacingAndGlyphs">需处理 2</text>
+<text x="216" y="55" fill="#94a3b8" textLength="72" lengthAdjust="spacingAndGlyphs">待确认 1</text>
+<text x="315" y="55" fill="#94a3b8" textLength="72" lengthAdjust="spacingAndGlyphs">已合入 3</text>
+<text x="0" y="75" fill="#38bdf8" font-weight="bold" textLength="702" lengthAdjust="spacingAndGlyphs">╭─ 任务 ─────────────────────────────────────────────────────────────────────╮</text>
+<text x="711" y="75" fill="#52647a" textLength="18" lengthAdjust="spacingAndGlyphs">╭─</text>
+<text x="738" y="75" fill="#94a3b8" textLength="36" lengthAdjust="spacingAndGlyphs">详情</text>
+<text x="783" y="75" fill="#52647a" textLength="477" lengthAdjust="spacingAndGlyphs">────────────────────────────────────────────────────╮</text>
+<text x="0" y="95" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="95" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-012</text>
+<text x="81" y="95" textLength="72" lengthAdjust="spacingAndGlyphs">· 编写中</text>
+<text x="189" y="95" textLength="198" lengthAdjust="spacingAndGlyphs">完善长标题的截断和换行</text>
+<text x="639" y="95" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">01:15</text>
+<text x="693" y="95" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="95" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="729" y="95" fill="#38bdf8" font-weight="bold" textLength="45" lengthAdjust="spacingAndGlyphs">T-011</text>
+<text x="792" y="95" fill="#ff8080" font-weight="bold" textLength="90" lengthAdjust="spacingAndGlyphs">▲ 变基冲突</text>
+<text x="1251" y="95" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="115" fill="#38bdf8" font-weight="bold" textLength="72" lengthAdjust="spacingAndGlyphs">│› T-011</text>
+<text x="81" y="115" fill="#ff8080" font-weight="bold" textLength="90" lengthAdjust="spacingAndGlyphs">▲ 变基冲突</text>
+<rect x="189" y="100" width="441" height="20" fill="#1e364d"/>
+<text x="189" y="115" fill="#f1f5f9" textLength="216" lengthAdjust="spacingAndGlyphs">统一搜索栏清除按钮的交互</text>
+<text x="639" y="115" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">01:11</text>
+<text x="693" y="115" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="115" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="729" y="115" fill="#94a3b8" textLength="171" lengthAdjust="spacingAndGlyphs">2026-12-29 01:11:06</text>
+<text x="1251" y="115" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="135" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="135" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-010</text>
+<text x="81" y="135" fill="#e7b65a" textLength="72" lengthAdjust="spacingAndGlyphs">! 待确认</text>
+<text x="189" y="135" textLength="198" lengthAdjust="spacingAndGlyphs">修正任务状态的提示颜色</text>
+<text x="639" y="135" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">01:06</text>
+<text x="693" y="135" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="135" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="135" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="155" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="155" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-009</text>
+<text x="81" y="155" fill="#e7b65a" textLength="72" lengthAdjust="spacingAndGlyphs">! 待验收</text>
+<text x="189" y="155" textLength="180" lengthAdjust="spacingAndGlyphs">检查 48 列下的筛选栏</text>
+<text x="639" y="155" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">01:02</text>
+<text x="693" y="155" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="155" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="729" y="155" textLength="216" lengthAdjust="spacingAndGlyphs">统一搜索栏清除按钮的交互</text>
+<text x="1251" y="155" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="175" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="175" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-008</text>
+<text x="81" y="175" textLength="72" lengthAdjust="spacingAndGlyphs">· 编写中</text>
+<text x="189" y="175" textLength="198" lengthAdjust="spacingAndGlyphs">同步 iPhone 的输入草稿</text>
+<text x="639" y="175" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:58</text>
+<text x="693" y="175" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="175" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="175" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="195" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="195" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-007</text>
+<text x="81" y="195" textLength="72" lengthAdjust="spacingAndGlyphs">· 审查中</text>
+<text x="189" y="195" textLength="180" lengthAdjust="spacingAndGlyphs">保留任务详情滚动位置</text>
+<text x="639" y="195" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:54</text>
+<text x="693" y="195" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="195" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="729" y="195" textLength="243" lengthAdjust="spacingAndGlyphs">变基冲突 · SearchView.swift</text>
+<text x="1251" y="195" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="215" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="215" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-006</text>
+<text x="81" y="215" textLength="72" lengthAdjust="spacingAndGlyphs">· 验证中</text>
+<text x="189" y="215" textLength="198" lengthAdjust="spacingAndGlyphs">检查附件预览的键盘导航</text>
+<text x="639" y="215" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:50</text>
+<text x="693" y="215" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="215" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="215" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="235" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="235" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-005</text>
+<text x="81" y="235" textLength="72" lengthAdjust="spacingAndGlyphs">· 待派发</text>
+<text x="189" y="235" textLength="162" lengthAdjust="spacingAndGlyphs">压缩窄屏的时间标签</text>
+<text x="639" y="235" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:46</text>
+<text x="693" y="235" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="235" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="729" y="235" textLength="504" lengthAdjust="spacingAndGlyphs">清除关键词后保留输入焦点，列表回到筛选前的位置。请处理冲</text>
+<text x="1251" y="235" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="255" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="255" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-004</text>
+<text x="81" y="255" textLength="72" lengthAdjust="spacingAndGlyphs">· 待派发</text>
+<text x="189" y="255" textLength="162" lengthAdjust="spacingAndGlyphs">折叠连续的任务事件</text>
+<text x="639" y="255" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:42</text>
+<text x="693" y="255" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="255" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="729" y="255" textLength="126" lengthAdjust="spacingAndGlyphs">突后重新审查。</text>
+<text x="1251" y="255" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="275" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="275" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-003</text>
+<text x="81" y="275" fill="#56c990" textLength="72" lengthAdjust="spacingAndGlyphs">✓ 已合入</text>
+<text x="189" y="275" textLength="198" lengthAdjust="spacingAndGlyphs">简报上传时保留图片顺序</text>
+<text x="639" y="275" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:38</text>
+<text x="693" y="275" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="275" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="275" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="295" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="295" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-002</text>
+<text x="81" y="295" fill="#56c990" textLength="72" lengthAdjust="spacingAndGlyphs">✓ 已合入</text>
+<text x="189" y="295" textLength="216" lengthAdjust="spacingAndGlyphs">空列表引导支持中英文切换</text>
+<text x="639" y="295" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:34</text>
+<text x="693" y="295" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="295" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="295" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="315" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="315" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-001</text>
+<text x="81" y="315" fill="#56c990" textLength="72" lengthAdjust="spacingAndGlyphs">✓ 已合入</text>
+<text x="189" y="315" textLength="198" lengthAdjust="spacingAndGlyphs">补齐任务摘要的中文说明</text>
+<text x="639" y="315" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:29</text>
+<text x="693" y="315" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="315" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="315" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="335" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="335" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="335" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="335" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="355" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="355" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="355" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="355" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="375" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="375" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="375" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="375" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="395" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="395" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="395" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="395" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="415" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="415" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="415" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="415" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="435" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="435" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="435" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="435" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="455" fill="#38bdf8" font-weight="bold" textLength="702" lengthAdjust="spacingAndGlyphs">╰────────────────────────────────────────────────────────────────────────────╯</text>
+<text x="711" y="455" fill="#52647a" textLength="549" lengthAdjust="spacingAndGlyphs">╰───────────────────────────────────────────────────────────╯</text>
+<text x="9" y="475" fill="#94a3b8" textLength="63" lengthAdjust="spacingAndGlyphs">↑↓ 选择</text>
+<text x="90" y="475" fill="#94a3b8" textLength="63" lengthAdjust="spacingAndGlyphs">←→ 筛选</text>
+<text x="171" y="475" fill="#94a3b8" textLength="90" lengthAdjust="spacingAndGlyphs">Enter 详情</text>
+<text x="279" y="475" fill="#94a3b8" textLength="54" lengthAdjust="spacingAndGlyphs">r 刷新</text>
+</svg>
+</div>
+</figure>
+<figure id="laptop" hidden>
+<figcaption><b>80 × 24</b>每行一条任务，保留编号、状态、标题和更新时间。按 Enter 查看详情。</figcaption>
+<div class="viewport medium" style="width:756px" tabindex="0" aria-label="终端画面，超出宽度时可左右滚动">
+<svg viewBox="0 0 720 480" role="img" aria-label="分屏列表，80 列 24 行。每行一条任务，保留编号、状态、标题和更新时间。按 Enter 查看详情。" xmlns="http://www.w3.org/2000/svg">
+<text x="9" y="15" fill="#38bdf8" font-weight="bold" textLength="99" lengthAdjust="spacingAndGlyphs">demo / main</text>
+<text x="621" y="15" fill="#94a3b8" textLength="90" lengthAdjust="spacingAndGlyphs">只读 · #12</text>
+<text x="9" y="55" fill="#38bdf8" font-weight="bold" textLength="81" lengthAdjust="spacingAndGlyphs">› 全部 12</text>
+<text x="117" y="55" fill="#94a3b8" textLength="72" lengthAdjust="spacingAndGlyphs">需处理 2</text>
+<text x="216" y="55" fill="#94a3b8" textLength="72" lengthAdjust="spacingAndGlyphs">待确认 1</text>
+<text x="315" y="55" fill="#94a3b8" textLength="72" lengthAdjust="spacingAndGlyphs">已合入 3</text>
+<text x="0" y="75" fill="#38bdf8" font-weight="bold" textLength="720" lengthAdjust="spacingAndGlyphs">╭─ 任务 ───────────────────────────────────────────────────────────────────────╮</text>
+<text x="0" y="95" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="95" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-012</text>
+<text x="81" y="95" textLength="72" lengthAdjust="spacingAndGlyphs">· 编写中</text>
+<text x="189" y="95" textLength="198" lengthAdjust="spacingAndGlyphs">完善长标题的截断和换行</text>
+<text x="657" y="95" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">01:15</text>
+<text x="711" y="95" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="115" fill="#38bdf8" font-weight="bold" textLength="72" lengthAdjust="spacingAndGlyphs">│› T-011</text>
+<text x="81" y="115" fill="#ff8080" font-weight="bold" textLength="90" lengthAdjust="spacingAndGlyphs">▲ 变基冲突</text>
+<rect x="189" y="100" width="459" height="20" fill="#1e364d"/>
+<text x="189" y="115" fill="#f1f5f9" textLength="216" lengthAdjust="spacingAndGlyphs">统一搜索栏清除按钮的交互</text>
+<text x="657" y="115" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">01:11</text>
+<text x="711" y="115" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="135" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="135" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-010</text>
+<text x="81" y="135" fill="#e7b65a" textLength="72" lengthAdjust="spacingAndGlyphs">! 待确认</text>
+<text x="189" y="135" textLength="198" lengthAdjust="spacingAndGlyphs">修正任务状态的提示颜色</text>
+<text x="657" y="135" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">01:06</text>
+<text x="711" y="135" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="155" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="155" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-009</text>
+<text x="81" y="155" fill="#e7b65a" textLength="72" lengthAdjust="spacingAndGlyphs">! 待验收</text>
+<text x="189" y="155" textLength="180" lengthAdjust="spacingAndGlyphs">检查 48 列下的筛选栏</text>
+<text x="657" y="155" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">01:02</text>
+<text x="711" y="155" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="175" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="175" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-008</text>
+<text x="81" y="175" textLength="72" lengthAdjust="spacingAndGlyphs">· 编写中</text>
+<text x="189" y="175" textLength="198" lengthAdjust="spacingAndGlyphs">同步 iPhone 的输入草稿</text>
+<text x="657" y="175" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:58</text>
+<text x="711" y="175" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="195" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="195" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-007</text>
+<text x="81" y="195" textLength="72" lengthAdjust="spacingAndGlyphs">· 审查中</text>
+<text x="189" y="195" textLength="180" lengthAdjust="spacingAndGlyphs">保留任务详情滚动位置</text>
+<text x="657" y="195" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:54</text>
+<text x="711" y="195" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="215" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="215" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-006</text>
+<text x="81" y="215" textLength="72" lengthAdjust="spacingAndGlyphs">· 验证中</text>
+<text x="189" y="215" textLength="198" lengthAdjust="spacingAndGlyphs">检查附件预览的键盘导航</text>
+<text x="657" y="215" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:50</text>
+<text x="711" y="215" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="235" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="235" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-005</text>
+<text x="81" y="235" textLength="72" lengthAdjust="spacingAndGlyphs">· 待派发</text>
+<text x="189" y="235" textLength="162" lengthAdjust="spacingAndGlyphs">压缩窄屏的时间标签</text>
+<text x="657" y="235" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:46</text>
+<text x="711" y="235" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="255" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="255" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-004</text>
+<text x="81" y="255" textLength="72" lengthAdjust="spacingAndGlyphs">· 待派发</text>
+<text x="189" y="255" textLength="162" lengthAdjust="spacingAndGlyphs">折叠连续的任务事件</text>
+<text x="657" y="255" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:42</text>
+<text x="711" y="255" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="275" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="275" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-003</text>
+<text x="81" y="275" fill="#56c990" textLength="72" lengthAdjust="spacingAndGlyphs">✓ 已合入</text>
+<text x="189" y="275" textLength="198" lengthAdjust="spacingAndGlyphs">简报上传时保留图片顺序</text>
+<text x="657" y="275" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:38</text>
+<text x="711" y="275" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="295" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="295" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-002</text>
+<text x="81" y="295" fill="#56c990" textLength="72" lengthAdjust="spacingAndGlyphs">✓ 已合入</text>
+<text x="189" y="295" textLength="216" lengthAdjust="spacingAndGlyphs">空列表引导支持中英文切换</text>
+<text x="657" y="295" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:34</text>
+<text x="711" y="295" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="315" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="315" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-001</text>
+<text x="81" y="315" fill="#56c990" textLength="72" lengthAdjust="spacingAndGlyphs">✓ 已合入</text>
+<text x="189" y="315" textLength="198" lengthAdjust="spacingAndGlyphs">补齐任务摘要的中文说明</text>
+<text x="657" y="315" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:29</text>
+<text x="711" y="315" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="335" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="335" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="355" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="355" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="375" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="375" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="395" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="395" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="415" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="415" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="435" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="435" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="455" fill="#38bdf8" font-weight="bold" textLength="720" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────╯</text>
+<text x="9" y="475" fill="#94a3b8" textLength="63" lengthAdjust="spacingAndGlyphs">↑↓ 选择</text>
+<text x="90" y="475" fill="#94a3b8" textLength="63" lengthAdjust="spacingAndGlyphs">←→ 筛选</text>
+<text x="171" y="475" fill="#94a3b8" textLength="90" lengthAdjust="spacingAndGlyphs">Enter 详情</text>
+<text x="279" y="475" fill="#94a3b8" textLength="54" lengthAdjust="spacingAndGlyphs">r 刷新</text>
+</svg>
+</div>
+</figure>
+<figure id="mobile" hidden>
+<figcaption><b>48 × 44</b>每条任务占两行，标题单独一行。按左右键切换筛选。</figcaption>
+<div class="viewport narrow" style="width:468px" tabindex="0" aria-label="终端画面，超出宽度时可左右滚动">
+<svg viewBox="0 0 432 880" role="img" aria-label="窄屏列表，48 列 44 行。每条任务占两行，标题单独一行。按左右键切换筛选。" xmlns="http://www.w3.org/2000/svg">
+<text x="9" y="15" fill="#38bdf8" font-weight="bold" textLength="99" lengthAdjust="spacingAndGlyphs">demo / main</text>
+<text x="333" y="15" fill="#94a3b8" textLength="90" lengthAdjust="spacingAndGlyphs">只读 · #12</text>
+<text x="9" y="55" fill="#38bdf8" font-weight="bold" textLength="81" lengthAdjust="spacingAndGlyphs">› 全部 12</text>
+<text x="99" y="55" fill="#94a3b8" textLength="54" lengthAdjust="spacingAndGlyphs">关注 2</text>
+<text x="162" y="55" fill="#94a3b8" textLength="72" lengthAdjust="spacingAndGlyphs">待确认 1</text>
+<text x="243" y="55" fill="#94a3b8" textLength="72" lengthAdjust="spacingAndGlyphs">已合入 3</text>
+<text x="0" y="75" fill="#38bdf8" font-weight="bold" textLength="432" lengthAdjust="spacingAndGlyphs">╭─ 任务 ───────────────────────────────────────╮</text>
+<text x="0" y="95" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="95" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-012</text>
+<text x="81" y="95" textLength="72" lengthAdjust="spacingAndGlyphs">· 编写中</text>
+<text x="369" y="95" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">01:15</text>
+<text x="423" y="95" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="115" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="115" textLength="198" lengthAdjust="spacingAndGlyphs">完善长标题的截断和换行</text>
+<text x="423" y="115" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="135" fill="#38bdf8" font-weight="bold" textLength="72" lengthAdjust="spacingAndGlyphs">│› T-011</text>
+<text x="81" y="135" fill="#ff8080" font-weight="bold" textLength="90" lengthAdjust="spacingAndGlyphs">▲ 变基冲突</text>
+<text x="369" y="135" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">01:11</text>
+<text x="423" y="135" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="155" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<rect x="27" y="140" width="387" height="20" fill="#1e364d"/>
+<text x="27" y="155" fill="#f1f5f9" textLength="216" lengthAdjust="spacingAndGlyphs">统一搜索栏清除按钮的交互</text>
+<text x="423" y="155" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="175" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="175" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-010</text>
+<text x="81" y="175" fill="#e7b65a" textLength="72" lengthAdjust="spacingAndGlyphs">! 待确认</text>
+<text x="369" y="175" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">01:06</text>
+<text x="423" y="175" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="195" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="195" textLength="198" lengthAdjust="spacingAndGlyphs">修正任务状态的提示颜色</text>
+<text x="423" y="195" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="215" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="215" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-009</text>
+<text x="81" y="215" fill="#e7b65a" textLength="72" lengthAdjust="spacingAndGlyphs">! 待验收</text>
+<text x="369" y="215" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">01:02</text>
+<text x="423" y="215" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="235" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="235" textLength="180" lengthAdjust="spacingAndGlyphs">检查 48 列下的筛选栏</text>
+<text x="423" y="235" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="255" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="255" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-008</text>
+<text x="81" y="255" textLength="72" lengthAdjust="spacingAndGlyphs">· 编写中</text>
+<text x="369" y="255" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:58</text>
+<text x="423" y="255" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="275" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="275" textLength="198" lengthAdjust="spacingAndGlyphs">同步 iPhone 的输入草稿</text>
+<text x="423" y="275" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="295" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="295" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-007</text>
+<text x="81" y="295" textLength="72" lengthAdjust="spacingAndGlyphs">· 审查中</text>
+<text x="369" y="295" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:54</text>
+<text x="423" y="295" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="315" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="315" textLength="180" lengthAdjust="spacingAndGlyphs">保留任务详情滚动位置</text>
+<text x="423" y="315" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="335" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="335" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-006</text>
+<text x="81" y="335" textLength="72" lengthAdjust="spacingAndGlyphs">· 验证中</text>
+<text x="369" y="335" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:50</text>
+<text x="423" y="335" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="355" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="355" textLength="198" lengthAdjust="spacingAndGlyphs">检查附件预览的键盘导航</text>
+<text x="423" y="355" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="375" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="375" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-005</text>
+<text x="81" y="375" textLength="72" lengthAdjust="spacingAndGlyphs">· 待派发</text>
+<text x="369" y="375" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:46</text>
+<text x="423" y="375" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="395" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="395" textLength="162" lengthAdjust="spacingAndGlyphs">压缩窄屏的时间标签</text>
+<text x="423" y="395" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="415" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="415" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-004</text>
+<text x="81" y="415" textLength="72" lengthAdjust="spacingAndGlyphs">· 待派发</text>
+<text x="369" y="415" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:42</text>
+<text x="423" y="415" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="435" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="435" textLength="162" lengthAdjust="spacingAndGlyphs">折叠连续的任务事件</text>
+<text x="423" y="435" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="455" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="455" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-003</text>
+<text x="81" y="455" fill="#56c990" textLength="72" lengthAdjust="spacingAndGlyphs">✓ 已合入</text>
+<text x="369" y="455" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:38</text>
+<text x="423" y="455" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="475" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="475" textLength="198" lengthAdjust="spacingAndGlyphs">简报上传时保留图片顺序</text>
+<text x="423" y="475" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="495" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="495" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-002</text>
+<text x="81" y="495" fill="#56c990" textLength="72" lengthAdjust="spacingAndGlyphs">✓ 已合入</text>
+<text x="369" y="495" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:34</text>
+<text x="423" y="495" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="515" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="515" textLength="216" lengthAdjust="spacingAndGlyphs">空列表引导支持中英文切换</text>
+<text x="423" y="515" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="535" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="535" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">T-001</text>
+<text x="81" y="535" fill="#56c990" textLength="72" lengthAdjust="spacingAndGlyphs">✓ 已合入</text>
+<text x="369" y="535" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">00:29</text>
+<text x="423" y="535" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="555" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="27" y="555" textLength="198" lengthAdjust="spacingAndGlyphs">补齐任务摘要的中文说明</text>
+<text x="423" y="555" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="575" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="575" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="595" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="595" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="615" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="615" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="635" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="635" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="655" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="655" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="675" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="675" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="695" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="695" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="715" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="715" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="735" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="735" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="755" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="755" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="775" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="775" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="795" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="795" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="815" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="815" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="835" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="835" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="855" fill="#38bdf8" font-weight="bold" textLength="432" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────╯</text>
+<text x="9" y="875" fill="#94a3b8" textLength="63" lengthAdjust="spacingAndGlyphs">↑↓ 选择</text>
+<text x="90" y="875" fill="#94a3b8" textLength="63" lengthAdjust="spacingAndGlyphs">←→ 筛选</text>
+<text x="171" y="875" fill="#94a3b8" textLength="90" lengthAdjust="spacingAndGlyphs">Enter 详情</text>
+<text x="279" y="875" fill="#94a3b8" textLength="54" lengthAdjust="spacingAndGlyphs">r 刷新</text>
+</svg>
+</div>
+</figure>
+<figure id="detail" hidden>
+<figcaption><b>48 × 44</b>按 Enter 打开 T-011 的详情。按 Esc 返回列表，仍选中原任务。</figcaption>
+<div class="viewport narrow" style="width:468px" tabindex="0" aria-label="终端画面，超出宽度时可左右滚动">
+<svg viewBox="0 0 432 880" role="img" aria-label="窄屏详情，48 列 44 行。按 Enter 打开 T-011 的详情。按 Esc 返回列表，仍选中原任务。" xmlns="http://www.w3.org/2000/svg">
+<text x="9" y="15" fill="#38bdf8" font-weight="bold" textLength="99" lengthAdjust="spacingAndGlyphs">demo / main</text>
+<text x="333" y="15" fill="#94a3b8" textLength="90" lengthAdjust="spacingAndGlyphs">只读 · #12</text>
+<text x="9" y="55" fill="#38bdf8" font-weight="bold" textLength="81" lengthAdjust="spacingAndGlyphs">› 全部 12</text>
+<text x="99" y="55" fill="#94a3b8" textLength="54" lengthAdjust="spacingAndGlyphs">关注 2</text>
+<text x="162" y="55" fill="#94a3b8" textLength="72" lengthAdjust="spacingAndGlyphs">待确认 1</text>
+<text x="243" y="55" fill="#94a3b8" textLength="72" lengthAdjust="spacingAndGlyphs">已合入 3</text>
+<text x="0" y="75" fill="#38bdf8" font-weight="bold" textLength="432" lengthAdjust="spacingAndGlyphs">╭─ 详情 ───────────────────────────────────────╮</text>
+<text x="0" y="95" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18" y="95" fill="#38bdf8" font-weight="bold" textLength="45" lengthAdjust="spacingAndGlyphs">T-011</text>
+<text x="81" y="95" fill="#ff8080" font-weight="bold" textLength="90" lengthAdjust="spacingAndGlyphs">▲ 变基冲突</text>
+<text x="423" y="95" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="115" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18" y="115" fill="#94a3b8" textLength="171" lengthAdjust="spacingAndGlyphs">2026-12-29 01:11:06</text>
+<text x="423" y="115" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="135" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="135" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="155" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18" y="155" textLength="216" lengthAdjust="spacingAndGlyphs">统一搜索栏清除按钮的交互</text>
+<text x="423" y="155" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="175" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="175" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="195" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18" y="195" textLength="243" lengthAdjust="spacingAndGlyphs">变基冲突 · SearchView.swift</text>
+<text x="423" y="195" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="215" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="215" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="235" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18" y="235" textLength="396" lengthAdjust="spacingAndGlyphs">清除关键词后保留输入焦点，列表回到筛选前的位</text>
+<text x="423" y="235" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="255" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="18" y="255" textLength="234" lengthAdjust="spacingAndGlyphs">置。请处理冲突后重新审查。</text>
+<text x="423" y="255" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="275" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="275" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="295" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="295" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="315" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="315" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="335" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="335" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="355" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="355" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="375" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="375" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="395" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="395" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="415" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="415" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="435" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="435" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="455" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="455" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="475" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="475" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="495" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="495" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="515" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="515" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="535" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="535" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="555" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="555" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="575" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="575" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="595" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="595" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="615" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="615" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="635" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="635" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="655" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="655" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="675" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="675" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="695" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="695" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="715" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="715" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="735" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="735" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="755" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="755" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="775" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="775" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="795" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="795" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="815" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="815" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="835" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="423" y="835" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="855" fill="#38bdf8" font-weight="bold" textLength="432" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────╯</text>
+<text x="9" y="875" fill="#94a3b8" textLength="63" lengthAdjust="spacingAndGlyphs">↑↓ 滚动</text>
+<text x="99" y="875" fill="#94a3b8" textLength="108" lengthAdjust="spacingAndGlyphs">Esc 返回列表</text>
+<text x="234" y="875" fill="#94a3b8" textLength="54" lengthAdjust="spacingAndGlyphs">r 刷新</text>
+</svg>
+</div>
+</figure>
+<figure id="review" hidden>
+<figcaption><b>140 × 24</b>筛选后仅显示待人工确认的任务。已入队和已合入的任务不会出现在这里。</figcaption>
+<div class="viewport wide" style="width:1296px" tabindex="0" aria-label="终端画面，超出宽度时可左右滚动">
+<svg viewBox="0 0 1260 480" role="img" aria-label="待确认，140 列 24 行。筛选后仅显示待人工确认的任务。已入队和已合入的任务不会出现在这里。" xmlns="http://www.w3.org/2000/svg">
+<text x="9" y="15" fill="#38bdf8" font-weight="bold" textLength="99" lengthAdjust="spacingAndGlyphs">demo / main</text>
+<text x="1161" y="15" fill="#94a3b8" textLength="90" lengthAdjust="spacingAndGlyphs">只读 · #12</text>
+<text x="9" y="55" fill="#94a3b8" textLength="63" lengthAdjust="spacingAndGlyphs">全部 12</text>
+<text x="99" y="55" fill="#94a3b8" textLength="72" lengthAdjust="spacingAndGlyphs">需处理 2</text>
+<text x="198" y="55" fill="#38bdf8" font-weight="bold" textLength="90" lengthAdjust="spacingAndGlyphs">› 待确认 1</text>
+<text x="315" y="55" fill="#94a3b8" textLength="72" lengthAdjust="spacingAndGlyphs">已合入 3</text>
+<text x="0" y="75" fill="#38bdf8" font-weight="bold" textLength="702" lengthAdjust="spacingAndGlyphs">╭─ 任务 ─────────────────────────────────────────────────────────────────────╮</text>
+<text x="711" y="75" fill="#52647a" textLength="18" lengthAdjust="spacingAndGlyphs">╭─</text>
+<text x="738" y="75" fill="#94a3b8" textLength="36" lengthAdjust="spacingAndGlyphs">详情</text>
+<text x="783" y="75" fill="#52647a" textLength="477" lengthAdjust="spacingAndGlyphs">────────────────────────────────────────────────────╮</text>
+<text x="0" y="95" fill="#38bdf8" font-weight="bold" textLength="72" lengthAdjust="spacingAndGlyphs">│› T-010</text>
+<text x="81" y="95" fill="#e7b65a" textLength="72" lengthAdjust="spacingAndGlyphs">! 待确认</text>
+<rect x="189" y="80" width="441" height="20" fill="#1e364d"/>
+<text x="189" y="95" fill="#f1f5f9" textLength="198" lengthAdjust="spacingAndGlyphs">修正任务状态的提示颜色</text>
+<text x="639" y="95" fill="#94a3b8" textLength="45" lengthAdjust="spacingAndGlyphs">01:06</text>
+<text x="693" y="95" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="95" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="729" y="95" fill="#38bdf8" font-weight="bold" textLength="45" lengthAdjust="spacingAndGlyphs">T-010</text>
+<text x="792" y="95" fill="#e7b65a" textLength="72" lengthAdjust="spacingAndGlyphs">! 待确认</text>
+<text x="1251" y="95" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="115" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="115" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="115" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="729" y="115" fill="#94a3b8" textLength="171" lengthAdjust="spacingAndGlyphs">2026-12-29 01:06:59</text>
+<text x="1251" y="115" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="135" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="135" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="135" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="135" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="155" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="155" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="155" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="729" y="155" textLength="198" lengthAdjust="spacingAndGlyphs">修正任务状态的提示颜色</text>
+<text x="1251" y="155" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="175" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="175" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="175" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="175" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="195" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="195" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="195" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="729" y="195" textLength="108" lengthAdjust="spacingAndGlyphs">等待人工确认</text>
+<text x="1251" y="195" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="215" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="215" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="215" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="215" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="235" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="235" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="235" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="729" y="235" textLength="342" lengthAdjust="spacingAndGlyphs">检查候选提交后，在原看板确认是否合入。</text>
+<text x="1251" y="235" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="255" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="255" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="255" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="255" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="275" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="275" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="275" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="275" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="295" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="295" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="295" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="295" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="315" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="315" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="315" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="315" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="335" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="335" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="335" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="335" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="355" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="355" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="355" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="355" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="375" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="375" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="375" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="375" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="395" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="395" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="395" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="395" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="415" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="415" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="415" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="415" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="435" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="693" y="435" fill="#38bdf8" font-weight="bold" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="711" y="435" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="1251" y="435" fill="#52647a" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="0" y="455" fill="#38bdf8" font-weight="bold" textLength="702" lengthAdjust="spacingAndGlyphs">╰────────────────────────────────────────────────────────────────────────────╯</text>
+<text x="711" y="455" fill="#52647a" textLength="549" lengthAdjust="spacingAndGlyphs">╰───────────────────────────────────────────────────────────╯</text>
+<text x="9" y="475" fill="#94a3b8" textLength="63" lengthAdjust="spacingAndGlyphs">↑↓ 选择</text>
+<text x="90" y="475" fill="#94a3b8" textLength="63" lengthAdjust="spacingAndGlyphs">←→ 筛选</text>
+<text x="171" y="475" fill="#94a3b8" textLength="90" lengthAdjust="spacingAndGlyphs">Enter 详情</text>
+<text x="279" y="475" fill="#94a3b8" textLength="54" lengthAdjust="spacingAndGlyphs">r 刷新</text>
+</svg>
+</div>
+</figure>
+
+</div>
+<footer>画面来自隔离服务的演示项目，经 rex block capture 导出并按终端列宽排版。48 列用于模拟窄窗，未在 iPhone 真机上截取。</footer>
+</main>
+<script>
+const buttons = Array.from(document.querySelectorAll('nav button'));
+const select = id => {
+  for (const button of buttons) {
+    const figure = document.getElementById(button.getAttribute('aria-controls'));
+    figure.hidden = figure.id !== id;
+    button.setAttribute('aria-pressed', String(!figure.hidden));
+  }
+};
+function showFrame() {
+  const hash = location.hash.slice(1);
+  const initial = innerWidth < 660 ? 'mobile' : innerWidth < 1080 ? 'laptop' : 'desktop';
+  select(buttons.some(b => b.getAttribute('aria-controls') === hash) ? hash : initial);
+}
+buttons.forEach((button, i) => {
+  button.onclick = () => {
+    const id = button.getAttribute('aria-controls');
+    select(id);
+    history.replaceState(null, '', '#' + id);
+  };
+  button.onkeydown = event => {
+    if (!['ArrowRight', 'ArrowLeft'].includes(event.key)) return;
+    event.preventDefault();
+    const next = buttons[(i + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length];
+    next.focus();
+    next.click();
+  };
+});
+window.addEventListener('hashchange', showFrame);
+showFrame();
+</script>
+</body>
+</html>

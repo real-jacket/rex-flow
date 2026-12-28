@@ -945,8 +945,9 @@
         <span class="eyebrow">02 · Workspace &amp; Recovery</span>
         <h2>如何打开或重新打开看板</h2>
         <p class="section-desc">
-          如果不小心关闭了三窗格看板 Tab 或单窗看板，无需重启任何任务——所有状态持久化在外部状态库中，执行下面任意一条命令即可立即重建或聚焦，<strong>重复执行天然幂等</strong>。
+          已绑定 Lead 时，在 Rex 命令面板选择「打开任务看板」即可回到工作区。只想查进度，选择「打开工作区 · 三窗格或只读」里的「仅查看看板」。已入队的任务保存在项目状态库中，关闭录入进程会丢失未提交的草稿。
         </p>
+        <p>下面的 <code>workspace</code> 命令只创建或聚焦布局。第一次使用请先<a href="#rex-plugin">选择专用 Lead 对话</a>。如果是服务器重启后只剩 Shell，请看<a href="#server-restore">恢复检查</a>。</p>
 
         <div class="grid-2">
           <div class="card">
@@ -963,7 +964,7 @@
 
           <div class="card">
             <h3>总控三窗格工作区（<code>lead3</code>）</h3>
-            <p>沿用原比例，左侧是交互式 Lead，右侧上下分别是架构和列表。需要从看板唤醒 Lead 时，请另外<a href="#watch-lead">绑定目标窗格并启动监听</a>。</p>
+            <p>左侧是交互式 Lead，右侧上下分别是架构和列表。若要同时创建并绑定对话，在「打开工作区」选择「总控工作区（lead3）」，再选「新建总控工作区」。已有托管监听时无需再运行 <code>watch-lead</code>。</p>
             <div class="code-card">
               <div class="code-top">
                 <span class="code-label">重建 / 聚焦 lead3 总控工作区</span>
@@ -1068,8 +1069,14 @@
       <section id="watch-lead" data-reveal>
         <span class="eyebrow">Plan A · Lead</span>
         <h2>从看板唤醒 Lead</h2>
-        <p class="section-desc">单窗、board3 或 iPhone 录入后，任务先进入 queued。从 Rex 快捷操作打开看板会检查并恢复已确认的监听。手动监听适用于尚未托管的项目，只有不带任务令牌的 lead 和 human 能执行。</p>
-        <h3>1. 核对专用窗格，在另一终端启动监听</h3>
+        <p class="section-desc">任务入队后，托管监听会合并短时间内的提醒，等专用对话离开焦点并报告空闲后发送。每个项目只运行一个监听。</p>
+        <h3>已绑定 Lead 的项目</h3>
+        <p>用「打开任务看板」重连原对话。若显示「待核对」，先检查上次提醒是否送达，再用「管理 Lead」确认结果。此时不要启动第二个监听。</p>
+        <div class="code-card">
+          <div class="code-top"><span class="code-label">查看项目绑定和监听状态</span><button class="copy-btn" type="button" data-copy>复制</button></div>
+          <pre><code data-tpl="rex-flow --repo {{REPO}} lead status"></code></pre>
+        </div>
+        <h3>未绑定的项目可手动监听</h3>
         <p>先<a href="#reopen-board">查看会话和窗格</a>。把完整会话 ID 填入配置器，在下方替换 Lead 的完整 block_id。确认项目、状态目录与看板一致，目标正在运行交互式 Lead 且无草稿。不要绑定普通 Shell、看板或 Coder。</p>
         <div class="code-card">
           <div class="code-top"><span class="code-label">持续监听 · Ctrl+C 停止</span><button class="copy-btn" type="button" data-copy>复制</button></div>
@@ -1078,7 +1085,7 @@
         <p>默认每轮最多等待 5 秒，首批命中后用 3 秒合并同一任务的同类触发。新任务仍在排队、状态仍与事件相符时才发送。可用 <code>--events reviewing,verifying,merged</code> 等组合订阅任务状态。防抖秒数可为 0，轮询超时必须大于 0，两者均须有限。</p>
         <p>首次跳到项目事件末尾。重启使用会话与窗格对应的持久游标，可用 <code>--consumer NAME</code> 独立命名。<code>--from-seq N</code> 指定从 N 之后补读，可能重放历史。<code>--once</code> 等待一轮，命中时会真实发送，再返回含 sent、events、tasks、last_seq 的 JSON。</p>
         <div class="callout"><strong>投递与恢复</strong>　每个项目只运行一个监听，手动监听与托管监听互斥。启动和发送时核对窗格归属，绝不回退到焦点。外部字段清洗 ANSI 和控制字符并限长，任务文本仍按不可信数据处理。提示走标准输入，成功提交 Enter 后才确认该批。无关或过时的事件直接跳过。若目标消失或投递失败，监听停止并保留未确认事件。先检查 stopped 和输入区再重启，提交与保存游标之间中断可能重复送达。Ctrl+C 或 SIGTERM 可释放锁。</div>
-        <h3 style="margin-top:24px;">2. 对照代码，补全排队任务</h3>
+        <h3 style="margin-top:24px;">对照代码，补全排队任务</h3>
         <p>监听器只发提示。Lead 应先核对 <code>rex-flow show</code>、代码与依赖，再更新尚未派发且无活动尝试的任务。下例假设 T-002 依赖已登记的 T-001。</p>
         <div class="code-card">
           <div class="code-top"><span class="code-label">补全简报、路径和依赖</span><button class="copy-btn" type="button" data-copy>复制</button></div>
@@ -1155,7 +1162,7 @@
         <div class="grid-3" style="margin-top:18px;">
           <div class="card">
             <h3><code>rexflow_workspace</code></h3>
-            <p>选择 <code>board3</code> 或 <code>lead3</code>。首次进入先绑定专用对话。新建总控工作区会在左侧启动所选 Agent。</p>
+            <p>选择 <code>board3</code>、<code>lead3</code> 或「仅查看看板」。只读模式默认打开任务列表。在 Rex Server 1.1 预览版上可为指定项目<a href="USAGE.zh-CN.md#native-block">单独启用 Lua Block</a>。<a href="rex-native-preview.html">查看五种示例画面</a>。</p>
           </div>
           <div class="card">
             <h3><code>rexflow_board</code> / <code>rexflow_web</code></h3>
@@ -1213,6 +1220,10 @@
       <section id="faq" data-reveal>
         <span class="eyebrow">08 · Troubleshooting</span>
         <h2>常见问题与恢复指南</h2>
+
+        <h3 id="server-restore">Rex Server 重启后，如何确认看板和 Lead 已恢复？</h3>
+        <p>仅重开客户端时，服务器上的程序仍在运行。服务器重启时，已加载插件的新版工作区可通过 <code>rexflow-board</code> 规则恢复看板窗格。升级前启动的旧窗格要重新启动一次。主动关闭的标签、未提交的草稿和筛选不会自动恢复。</p>
+        <p>「流程架构」窗格离线时每 15 秒检查一次。若 Agent 进程或服务器实例已变化，必须由 Rex 恢复原对话，且前后可信的对话 ID 一致，监听才会接续原进度。仅剩 Shell 或无法核实对话时，请用「管理 Lead」选择正确对话。<a href="USAGE.zh-CN.md#server-restore">查看诊断步骤及停用方法</a>。</p>
 
         <div class="grid-2">
           <div class="card">
@@ -1281,7 +1292,7 @@
           id: 2, key: 'queued', name: '2 Queued 待派发', en: 'Task Queue',
           sub: '任务已登记并完成依赖校验',
           role: 'lead', roleLabel: 'Lead / Human',
-          desc: '命令行或看板录入后任务进入待派发队列。可提前启动 watch-lead 唤醒指定 Lead，由 Lead 核对代码，保留人工设置，用 update 补全缺少的简报、预约路径、界面范围和依赖，核对门禁后派发。',
+          desc: '任务入队后，托管监听会提醒已绑定的 Lead。未绑定的项目可使用 watch-lead。Lead 核对代码，保留人工设置，用 update 补全缺少的简报、预约路径、界面范围和依赖，核对门禁后派发。',
           rules: ['自动校验依赖环与基础参数', '看板支持中文输入，点「/ 命令」设置路径和界面范围'],
           cmd: 'rex-flow status --repo {{REPO}}'
         },
@@ -1352,6 +1363,21 @@
           cmd: 'rex-flow workspace --repo {{REPO}} --session-id {{SESSION}} --mode board3'
         },
         {
+          cat: 'setup', name: 'rex-flow lead status', role: 'human',
+          desc: '检查项目、目标分支、已绑定对话和监听状态。显示待核对时，先查看原对话的输入区与历史。',
+          cmd: 'rex-flow --repo {{REPO}} lead status'
+        },
+        {
+          cat: 'setup', name: 'rex-flow lead open', role: 'human',
+          desc: '重连已确认的 Lead，打开或聚焦看板。需要重新选择对话时，用 Rex 的「管理 Lead」。',
+          cmd: 'rex-flow --repo {{REPO}} lead open'
+        },
+        {
+          cat: 'setup', name: 'rex-flow lead view', role: 'human',
+          desc: '在指定分组只读查看任务，不更改绑定或启动监听。已为该项目启用 Lua Block 时优先使用它。',
+          cmd: 'rex-flow --repo {{REPO}} lead view --session-id {{SESSION}}'
+        },
+        {
           cat: 'setup', name: 'rex-flow web', role: 'lead',
           desc: '启动本地只读网页。Mac 可选 --leaf，仅人工可显式开启 --allow-add 图文录入。完整链接请勿分享。',
           cmd: 'rex-flow web --repo {{REPO}}'
@@ -1368,7 +1394,7 @@
         },
         {
           cat: 'setup', name: 'rex-flow watch-lead', role: 'lead',
-          desc: '绑定专用 Lead 窗格并监听新事件。首次跳过历史，支持 --consumer、--from-seq 和 --once。先核对目标，命中会提交提示。',
+          desc: '为未托管项目手动监听新事件。首次默认跳过历史，支持 --consumer、--from-seq 和 --once。先核对目标，命中会提交提示。',
           cmd: 'rex-flow --repo {{REPO}} watch-lead --session-id {{SESSION}} \\\n  --lead-block "block:替换为完整Lead窗格ID" \\\n  --events created,ready_to_merge,blocked,stalled --debounce 3 --poll-timeout 5'
         },
         {
