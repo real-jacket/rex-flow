@@ -4,7 +4,7 @@
 
 `rex-flow` 是一套基于 Superlogical Rex 的跨项目多 Agent 编排工具。所有状态、隔离 worktree 和审查证据均保存在仓库外的 `~/.local/state/rex-flow/<project_id>/`，不污染目标项目 Git 仓库。
 
-[安装和演示](../README.zh-CN.md#安装与试用) · [任务流程](../README.zh-CN.md#从录入到合入) · [首次绑定 Lead](#lead-setup) · [项目验证配置](#verification-policy)
+[安装和演示](../README.zh-CN.md#安装与试用) · [任务流程](../README.zh-CN.md#从录入到合入) · [首次绑定 Lead](#lead-setup) · [服务器重启](#server-restore) · [只读预览](#native-block) · [项目验证配置](#verification-policy)
 
 下文的 `REPO` 指要管理的项目。在该项目的主工作树中执行以下命令，确认路径与本地目标分支。尚未注册时，可先按[首次接入步骤](#verification-policy)操作，或通过 Rex 的绑定向导确认注册。
 
@@ -93,16 +93,62 @@ rex-flow web --allow-add  # 仅人工，允许提交新任务及其附件
 在 Mac 的 Rex 中按 `⇧⌘P` 搜索 `rex-flow`，或用 `rex actions` 核对服务器已加载的动作。若未出现以下 7 项，请确认配置路径、插件绝对路径、命令执行权限和重载结果。重载配置会影响连接到同一服务器的客户端。
 
 - `rexflow_lead`：管理 Lead，重连、交接、解除绑定或核对中断的投递
-- `rexflow_workspace`：打开三窗格工作区（弹窗选 `board3` 或 `lead3`）
+- `rexflow_workspace`：打开工作区 · 三窗格或只读（选择 `board3`、`lead3` 或「仅查看看板」）
 - `rexflow_board`：打开或复用同一项目的 `board3`，Mac 和 iPhone 共用
 - `rexflow_web`：打开或聚焦本项目只读 Web 服务标签，点击其中的链接查看
 - `rexflow_add`：弹窗输入标题并加入任务队列
 - `rexflow_status`：查看任务列表与详情
 - `rexflow_confirm_merge`：预览固定候选并二次确认合入
 
-**兼容性与限制**　当前插件使用 [Rex 自定义动作](https://www.superlogical.com/rex/docs/customize/actions)和[原生输入与选择器](https://www.superlogical.com/rex/docs/customize/custom-ui)。已用 Rex 1.0.1 在隔离配置中验证注册。当前不注册 [Rex 1.1 预览版的 Block Plugin](https://www.superlogical.com/rex/changelog)，也不依赖第三方插件管理器。动作只接受本机分组。选择器最多支持 2,000 项，任务选择已分页，分组和对话选择尚未分页。
+**兼容性与限制**　默认插件使用 [Rex 自定义动作](https://www.superlogical.com/rex/docs/customize/actions)和[原生输入与选择器](https://www.superlogical.com/rex/docs/customize/custom-ui)。已用 Rex Server 1.0.1 在隔离配置中验证注册。默认关闭下方的实验性 Block，无需第三方插件管理器。动作只接受本机分组。选择器最多支持 2,000 项，任务选择已分页，分组和对话选择尚未分页。
 
 如需停用，先在「管理 Lead」核对未决投递并按需解除绑定，再移除安装片段、检查并重载配置。移除入口不会清理任务、工作树或终止已运行的进程。
+
+<a id="native-block"></a>
+
+#### 可选试用只读 Lua Block
+
+在浏览器打开仓库内的[五种真实渲染预览](rex-native-preview.html)，可切换桌面分栏、分屏列表、窄屏列表、窄屏详情和待确认筛选。画面从隔离服务导出，使用演示数据，48 列模拟窄窗。
+
+Mac 客户端和 Server 分别编号。例如[官方 Mac Snapshot 1.0.3 构建 2528](https://blob.superlogical.com/public/rex-app/snapshot-arm64/appcast.xml) 内含 [Rex Server 1.1.0-preview.4](https://www.superlogical.com/rex/changelog?platform=server)。用 `rex --autostart=false server status --json` 查看运行中服务的 `rex_version`，用 `rex version` 查看当前 CLI 版本。在 [Settings → Server → Server Version](https://www.superlogical.com/rex/docs/reference/mac-settings) 切换服务前请先保存工作，重启服务可能中断正在运行的程序。
+
+从仓库根目录运行以下命令，可同时验证只读 Block 和工作区恢复。测试使用独立配置、临时项目和私有套接字，只重启测试服务器。传入稳定版 1.0.1 时会检查是否忽略实验声明，并跳过服务器重启测试。
+
+```bash
+REX_BIN="/绝对路径/预览版/rex" .venv/bin/python -m unittest \
+  tests/test_rex_block.py tests/test_rex_restore.py -v
+```
+
+如需在**可信的预览服务器**上启用，保留上面的 7 个动作，在其 `init.lua` 同级创建 `rex_flow_preview.lua`。填写绝对路径，选择一个已用 `rex-flow init` 注册的项目。模块加载时会校验项目。可访问这个 Block 的客户端能看到任务标题、状态、原因和简报摘要，请确认这些用户都能查看该项目。
+
+```lua
+local root = "/absolute/path/to/rex-flow"
+dofile(root .. "/lua/rex_flow_block.lua").setup {
+    bin = root .. "/bin/rex-flow", repo = "/absolute/path/to/project",
+}
+```
+
+在该服务器的 `init.lua` 加入以下声明，Block 会在独立 Lua 模块中运行。
+
+```lua
+if rex.plugin then
+    rex.plugin{name="io.github.real-jacket.rexflow", module="rex_flow_preview"}
+end
+```
+
+运行 `rex --autostart=false config check`，通过后执行 `rex --autostart=false config reload`。确认 `rex block types` 已列出 `io.github.real-jacket.rexflow.board_<key>`。16 位后缀对应 `rex-flow --repo "$REPO" status --board-identity` 输出的 `key`，由主仓库、状态目录和目标分支共同决定。停用时关闭相关窗格，移除声明并重载。
+
+在命令面板选择 **rex-flow · 打开工作区 · 三窗格或只读 → 仅查看看板**，再选择项目。也可使用第一节查到的完整分组 ID 执行以下命令。
+
+```bash
+rex-flow --repo "$REPO" lead view --session-id "$REX_SESSION_ID"
+```
+
+此入口打开或聚焦匹配的标签页，不绑定或唤醒 Lead。仅当运行中的服务已注册该项目的终端 Block 时才使用它。CLI 或服务版本不支持、模块未加载、项目不匹配时，使用常规的只读任务窗格。创建失败不会自动重试。
+
+Block 每 5 秒通过 `rex-flow board --json` 刷新一次，最多展示最近更新的 100 条任务，筛选计数也限于这些任务。**↑↓** 或 **j/k** 选择，**←→** 筛选，**Enter** 看详情，**Esc** 返回，**r** 刷新。108 列起并排显示列表和详情，低于 64 列时每条任务占两行，最小支持 40 × 12。预览版支持键盘操作。触屏、录入、附件和 Lead 管理继续使用常规看板。
+
+[原生界面评估与实测](REX-NATIVE-UI-REVIEW.md)比较了两种任务列表的按键响应、刷新开销和手机布局。
 
 <a id="lead-setup"></a>
 
@@ -137,6 +183,26 @@ rex-flow --repo "$REPO" lead open
 ```
 
 已有分组可将 `--group "工程组"` 换成 `--session-id "session:完整ID"`。已绑定的项目只需运行最后一条。若创建回执不明确，请先检查分组和 `lead status`，避免重复创建。
+
+<a id="server-restore"></a>
+
+#### Rex Server 重启后
+
+仅重开 Mac 或 iPhone 客户端，原程序仍在服务器上运行。重启服务器时，Rex 先[恢复会话和窗格](https://www.superlogical.com/rex/docs/features/session-restore)，再根据各程序的恢复记录启动它们。以下行为已在 Rex Server 1.1.0-preview.4 验证。
+
+1. 加载插件后，本版启动的**看板窗格**会把项目、面板名和状态目录写进启动参数。`rexflow-board` [恢复规则](https://www.superlogical.com/rex/docs/customize/resume-rules)只允许本安装目录的看板命令。升级前启动的窗格要重新启动一次才能匹配。主动关闭的标签、输入框草稿、筛选和滚动位置不会随程序恢复。
+2. 原分组的「流程架构」窗格启动时检查**已绑定的 Lead**，离线期间每 15 秒重试。若 Agent 已由 Rex 恢复，rex-flow 会核对主机、分组、窗口、窗格、目录和程序。进程或服务器实例变化后，还要有前后相同的可信对话 ID。通过后仅恢复一个监听，沿用事件进度。单窗和只读列表不会启动监听。
+3. 若原窗格只剩 Shell、没有可信对话 ID 或已换对话，使用**「管理 Lead」**核对并选择正确对话。若显示「待核对」，先确认上次提醒是否已送达。系统不会猜测当前焦点、启动另一个 Agent 或重发结果不明的提醒。
+
+顶栏显示「在线」代表当前可以接收提醒。判断重启后能否自动重连，还要检查 Agent 窗格是否已有可信的对话恢复记录。
+
+| 现象 | 处理方式 |
+| --- | --- |
+| 手动关闭了看板标签 | 选择「打开任务看板」沿用原绑定。只想浏览时选「仅查看看板」。 |
+| 标签已恢复，窗格里只剩 Shell 提示符 | 检查服务是否加载恢复规则、安装路径是否仍有效。直接重开只会聚焦旧标签。确认旧 `board3` 的三个窗格都是空闲 Shell 后，关闭该看板标签再重新打开。保留独立的 Lead 对话。 |
+| 看板恢复了，Lead 仍离线 | 在「管理 Lead」核对原对话。进程变化且没有可信对话 ID 时，重新选择正确对话。无需另起监听。 |
+
+在服务器主机上运行 `rex --autostart=false config check` 检查规则，用 `rex-flow --repo "$REPO" lead status` 查看监听状态。需要诊断单个窗格时，用完整 ID 执行 `rex --autostart=false block call -s "$sid" -b "$bid" program_resume_records`，检查 `chosen`、`trusted` 和 `rule`。**完整输出可能含私密参数或环境变量，请勿公开。** 如需停用看板恢复规则，在插件的 `setup` 表中加入 `resume = false`，检查配置后重载。此选项不会解绑 Lead。
 
 ---
 
@@ -383,6 +449,7 @@ rex-flow events --repo "$REPO"              # 按序查看审计事件流
 - **外部状态根目录**：`~/.local/state/rex-flow/<project_id>/`
   - `config.json`：项目配置、并发上限、验证命令与共享资源规则
   - `state.db`：任务状态机、操作记录与审计事件（禁止手改）
+  - `lead.json` 保存托管绑定、事件进度和待核对的投递。通过「管理 Lead」处理，避免手改。
   - `worktrees/<TASK_ID>/`：各任务独立 Git 工作树
   - `artifacts/<ATTEMPT_ID>/`：不可变审查补丁、简报与 `review.json`
   - `runs/`：执行日志与变基临时目录

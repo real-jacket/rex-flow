@@ -130,7 +130,8 @@ class LeadTests(unittest.TestCase):
 
     def test_view_never_binds_and_open_requires_listener(self):
         self.command("view", "--session-id", SID)
-        self.bridge.open_workspace.assert_called_once_with(SID, self.repo, "view")
+        key = models.digest([str(self.repo), str(self.db.directory.parent), "refs/heads/main"])[:16]
+        self.bridge.open_workspace.assert_called_once_with(SID, self.repo, "view", board_key=key)
         self.assertFalse(self.state())
         with self.assertRaises(RexError):
             self.command("open")
@@ -199,6 +200,121 @@ class LeadTests(unittest.TestCase):
         self.assertEqual(self.state()["last_seq"], 0)
         self.assertEqual(lead.badge(self.db.directory), "离线")
         self.bridge.send_prompt.assert_not_called()
+
+    def resume_record(self, agent="codex"):
+        exe = self.exe.with_name(agent)
+        exe.touch(mode=0o700)
+        self.fg.update(name=agent, path=str(exe))
+        self.record["owner"]["name"] = agent
+        self.record["effective_app"] = "antigravity" if agent == "agy" else agent
+        uuid = "12345678-1111-2222-3333-0123456789ab"
+        args = {"agy": ["--conversation=" + uuid], "codex": ["resume", uuid],
+                "claude": ["--resume", uuid]}[agent]
+        resume = dict(owner=self.record["owner"], trusted=True, chosen=True, cwd=str(self.repo),
+                      command=[agent, *args], env=["API_KEY=private-value"])
+        self.bridge.whoami.return_value["instance_id"] = "before"
+        self.bridge.block_resume.return_value = {"records": [resume]}
+        return resume
+
+    def test_restarted_agent_requires_same_trusted_thread_without_replay(self):
+        resume = self.resume_record()
+        self.db.add("已通知")
+        info = self.bind()
+        self.tick()
+        self.assertEqual(self.bridge.send_prompt.call_count, 1)
+        self.assertNotIn("private-value", json.dumps(self.state()))
+        self.assertNotIn(resume["command"][-1], json.dumps(self.state()))
+        self.fg["pid"] = self.record["owner"]["pid"] = 100
+        self.bridge.whoami.return_value["instance_id"] = "after"
+        self.record["updated_at"] = "stamp2"
+        self.db.add("重启期间新增")
+        for change in (dict(trusted=False), dict(chosen=False), dict(cwd="/"),
+                       dict(owner=dict(pid=7, name="codex")), dict(owner=dict(pid=100, name="sh")),
+                       dict(command=["codex", "resume", "12345678-1111-2222-3333-0123456789ac"]),
+                       dict(command=["codex", "resume", "--last"]),
+                       dict(command=resume["command"] + ["--fork-session"])):
+            with self.subTest(change=change), patch.dict(resume, change):
+                self.assertFalse(self.tick())
+                self.assertEqual(self.state()["last_seq"], 1)
+                self.assertEqual(self.state()["target"]["pid"], 42)
+        with patch.object(self.bridge, "block_resume", side_effect=RexError("unavailable")):
+            self.assertFalse(self.tick())
+        with patch.dict(self.win, window_id="window:other"):
+            self.assertFalse(self.tick())
+        self.assertEqual(self.bridge.send_prompt.call_count, 1)
+        self.assertTrue(self.tick())
+        self.assertEqual(self.state()["target"]["pid"], 100)
+        self.assertEqual(self.state()["generation"], info["generation"])
+        self.assertEqual(self.state()["last_seq"], 2)
+        self.assertNotIn("已通知", self.bridge.send_prompt.call_args.args[2])
+        self.assertIn("重启期间新增", self.bridge.send_prompt.call_args.args[2])
+        self.tick()
+        self.assertEqual(self.bridge.send_prompt.call_count, 2)
+
+    def test_late_antigravity_report_pins_but_does_not_reuse_idle_receipt(self):
+        resume = self.resume_record("agy")
+        with patch.object(self.bridge, "block_resume", return_value={"records": []}):
+            self.bind()
+            self.db.add("已通知")
+            self.tick()
+            self.bridge.send_prompt.assert_called_once()
+            self.assertNotIn("conversation", self.state()["target"])
+            self.bridge.whoami.return_value["instance_id"] = "changed"
+            self.assertFalse(self.tick())  # PID reuse on a new server
+            self.bridge.whoami.return_value["instance_id"] = "before"
+        self.db.add("下一项")
+        self.assertTrue(self.tick())
+        self.assertIn("conversation", self.state()["target"])
+        self.bridge.send_prompt.assert_called_once()
+        self.record["updated_at"] = "stamp2"
+        with patch.dict(resume, command=["agy", "--conversation=12345678-1111-2222-3333-0123456789ac"]):
+            self.assertFalse(self.tick())  # same PID, switched chat
+        self.fg["pid"] = self.record["owner"]["pid"] = 55
+        self.tick()
+        self.assertEqual(self.bridge.send_prompt.call_count, 2)
+
+    def test_new_pid_never_crosses_paste_guard_even_for_same_conversation(self):
+        self.resume_record("claude")
+        self.bind()
+        self.db.add("不要重发")
+        def change_pid(*args, guard, **kwargs):
+            guard()
+            self.fg["pid"] = self.record["owner"]["pid"] = 99
+            guard()
+        self.bridge.send_prompt.side_effect = change_pid
+        self.assertFalse(self.tick())
+        self.assertEqual(lead.badge(self.db.directory), "待核对")
+        self.assertFalse(self.tick())
+        self.bridge.send_prompt.assert_called_once()
+
+    def test_recovery_requires_own_arch_in_matching_workspace_and_one_listener(self):
+        info = self.bind()
+        arch = dict(block_id="block:arch", label="流程架构", host_id="local")
+        panes = [arch, dict(block_id="block:add", label="任务录入"), dict(block_id="block:list", label="任务看板")]
+        win = dict(window_id="window:board", layers=[dict(blocks=panes)])
+        self.view["windows"].append(win)
+        self.bridge.block_process.side_effect = lambda sid, bid: dict(foreground=(
+            dict(self.fg, pid=os.getpid()) if bid == "block:arch" else self.fg))
+        def recover():
+            return lead.recover_listener(self.repo, self.db.directory, self.bridge)
+        with patch.object(lead, "_ensure") as start:
+            self.assertFalse(recover())
+            with patch.dict(os.environ, REX_BLOCK="block:arch", REX_SERVER="unix:///rex"):
+                with watcher.exclusive(self.db.directory / "listener.lock"):
+                    self.assertFalse(recover())
+                with patch.dict(arch, label="任务看板"):
+                    self.assertFalse(recover())
+                with patch.dict(os.environ, REX_FLOW_ROLE="lead"), self.assertRaises(PermissionError):
+                    recover()
+                start.assert_not_called()
+                self.assertTrue(recover())
+                start.assert_called_once()
+                self.command("unbind", "--expect", info["generation"])
+                self.assertFalse(recover())
+                with self.assertRaisesRegex(RexError, "交接"):
+                    self.command("listen", "--expect", info["generation"])
+        self.bridge.send_prompt.assert_not_called()
+        self.bridge.open_workspace.assert_not_called()
 
     def test_guard_between_paste_and_enter_and_explicit_recovery(self):
         self.bind()

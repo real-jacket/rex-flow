@@ -14,7 +14,7 @@ from uuid import uuid4
 from . import config, git_ops, lead_target, watcher
 from .db import Database
 from .models import ROLE_PERMISSIONS, authorize, digest
-from .rex_bridge import RexBridge, RexError, _FLOW
+from .rex_bridge import RexBridge, RexError, _FLOW, _complete
 
 LABELS = {"unbound": "未绑定", "offline": "离线", "busy": "忙碌", "online": "在线",
           "waiting": "待就绪", "uncertain": "待核对"}
@@ -150,10 +150,11 @@ def _match(db, state):
 def _accept(db, old, target, scope, layout):
     if old.get("inflight"):
         raise RexError("上次发送结果未知，请先核对对话")
-    if old.get("target") == target and old.get("branch") == db.config["target_ref"]:
+    if (old.get("target") and lead_target.same_conversation(old["target"], target)
+            and old.get("branch") == db.config["target_ref"]):
         # Changing sharing preferences must not wake the same Lead a second time.
         _match(db, old)
-        state = dict(old, scope=scope)
+        state = dict(old, scope=scope, target=target)
     else:
         # Snapshot and watermark come from the same SQLite transaction. A task
         # committed after this point is a new event, including during startup.
@@ -173,9 +174,15 @@ def _accept(db, old, target, scope, layout):
     return state
 
 
+def _delivery_key(target):
+    # A late first resume report must not invalidate the last idle receipt or
+    # bypass a pre-upgrade inflight marker shared by multiple projects.
+    return digest({k: v for k, v in target.items() if k not in ("instance_id", "conversation")})
+
+
 def _deliver(db, state, bridge, last, items, stop):
     target = state["target"]
-    key = digest(target)
+    key = _delivery_key(target)
     # Different projects may explicitly share this conversation. A second paste
     # must wait for a new idle report, even across a listener restart.
     root = db.directory.parent
@@ -235,10 +242,16 @@ def _tick(db, bridge, stop, *, debounce=3):
             if task["state"] == ("queued" if trigger == "created" else trigger):
                 batch.append((task, trigger))
         try:
+            actual, health, _ = lead_target.reconnect(bridge, state["target"])
+            if _delivery_key(actual) != _delivery_key(state["target"]):
+                marker = db.directory.parent / ("lead-" + _delivery_key(state["target"]) + ".json")
+                with watcher.exclusive(marker.with_suffix(".lock"), wait=True):
+                    if _read(marker).get("inflight"):
+                        raise RexError("共享对话上次投递待核对")
+            state["target"] = actual
             if batch:
                 health = _deliver(db, state, bridge, last, batch, stop)
             else:
-                health, _ = lead_target.check(bridge, state["target"])
                 state.update(last_seq=last, pending=[])
         except (ValueError, OSError):
             # Never erase a durable inflight record after an ambiguous request.
@@ -268,7 +281,7 @@ def _running(directory):
 
 def _ensure(db, state, bridge, *, external=False):
     _match(db, state)
-    lead_target.check(bridge, state["target"])
+    lead_target.reconnect(bridge, state["target"])
     deadline = time.monotonic() + 6
     child = None
     while time.monotonic() < deadline:
@@ -284,13 +297,44 @@ def _ensure(db, state, bridge, *, external=False):
             pass
         elif child is None:
             child = subprocess.Popen(
-                [sys.executable, "-I", "-B", str(_FLOW), "--repo", str(db.repo), "lead", "listen"],
+                [sys.executable, "-I", "-B", str(_FLOW), "--repo", str(db.repo), "lead", "listen",
+                 "--expect", state["generation"]],
                 start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL, cwd=str(_FLOW.parent), close_fds=True)
         elif child.poll() is not None:
             break
         time.sleep(0.08)
     raise RexError("未确认监听就绪，请通过管理 Lead 检查对话后重连")
+
+
+def recover_listener(repo, directory, bridge=None):
+    """Only a managed workspace's own architecture pane may repair a listener."""
+    authorize("lead")
+    bid = os.environ.get("REX_BLOCK", "")
+    if not bid.startswith("block:") or not os.environ.get("REX_SERVER"):
+        return False
+    state = binding(directory)
+    target = state.get("target")
+    if not target or state.get("inflight") or _running(directory):
+        return False
+    bridge = bridge or RexBridge(timeout=2)
+    sid = target["session_id"]
+    win, block, process, cwd, _, _ = lead_target.locate(bridge, sid, bid)
+    if (block.get("label") != "流程架构" or process.get("pid") != os.getpid()
+            or cwd != Path(repo) or block["host_id"] != target["host_id"]):
+        return False
+    board = _complete(win, "board3")
+    lead = (state.get("layout") == "lead3" and win["window_id"] == target["window_id"]
+            and _complete(win, "lead3", target["block_id"]))
+    if not (board or lead):
+        return False
+    # Multiple workspaces can be restored together. Serialize startup, then
+    # let the existing lifetime lock arbitrate against explicit opens.
+    with watcher.exclusive(directory / "reconnect.lock"), Database(repo, readonly=True) as db:
+        if db.directory != directory or _running(directory):
+            return False
+        _ensure(db, state, bridge)
+        return True
 
 
 def _create(db, args, bridge):
@@ -321,7 +365,7 @@ def _change(db, args, bridge):
             flight = old.get("inflight")
             if not flight or args.confirm != flight["id"] or not args.outcome:
                 raise RexError("请核对本次投递及任务 ID")
-            marker = db.directory.parent / ("lead-" + digest(old["target"]) + ".json")
+            marker = db.directory.parent / ("lead-" + _delivery_key(old["target"]) + ".json")
             with watcher.exclusive(marker.with_suffix(".lock")):
                 receipt = _read(marker)
                 if receipt.get("inflight") == flight["id"]:
@@ -348,7 +392,7 @@ def _change(db, args, bridge):
                     target = _global()
                     if not target:
                         raise RexError("尚未指定全局 Lead")
-                    lead_target.check(bridge, target)
+                    current, _, _ = lead_target.reconnect(bridge, target)
                 else:
                     target, _, _ = lead_target.inspect(bridge, args.session_id, args.lead_block)
                     origin = _conversation_repo(target)
@@ -358,6 +402,8 @@ def _change(db, args, bridge):
                         raise RexError("对话目录与项目不符，请使用已授权的全局 Lead")
                 if digest(target) != args.confirm:
                     raise RexError("对话身份已变化，请重新确认")
+                if args.operation == "use-global":
+                    target = current
             scope = "global" if args.operation == "use-global" else "project"
             _accept(db, old, target, scope, args.mode)
             if args.share:
@@ -370,7 +416,7 @@ def command(repo, args, bridge=None):
     bridge = bridge or RexBridge(timeout=2)
     op = args.operation
     if op == "context":
-        _, _, process, repo, _ = lead_target.locate(bridge, args.session_id, args.lead_block)
+        _, _, process, repo, _, _ = lead_target.locate(bridge, args.session_id, args.lead_block)
         return {"repo": str(git_ops.main_worktree(repo)), "selectable": lead_target.selectable(process)}
     if op == "inspect":
         target, health, _ = lead_target.inspect(bridge, args.session_id, args.lead_block)
@@ -398,12 +444,16 @@ def command(repo, args, bridge=None):
             config.init_project(repo, args.target_ref)
     with Database(repo, readonly=op == "view") as db:
         if op == "listen":
+            if args.expect and binding(db.directory).get("generation") != args.expect:
+                raise RexError("Lead 已交接，忽略旧的重连请求")
             return listen(db, bridge)
         if op == "view":
+            from .board import identity
+            key = identity(db.config, db.directory)["key"]
             if args.group:
                 return bridge.create_tab(None, args.group, db.repo, "view",
-                                         "rex-flow/view/" + digest([str(db.directory), args.group]))
-            return bridge.open_workspace(args.session_id, db.repo, "view")
+                                         "rex-flow/view/" + digest([key, args.group]), board_key=key)
+            return bridge.open_workspace(args.session_id, db.repo, "view", board_key=key)
         if op in ("bind", "use-global", "new", "unbind", "resolve"):
             if op not in ("unbind", "resolve") and db.config["target_ref"] != "refs/heads/" + args.target_ref:
                 raise RexError("目标分支已变化，请重新核对")

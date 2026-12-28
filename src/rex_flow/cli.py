@@ -11,7 +11,7 @@ import time
 from . import agents, scheduler, watcher
 from .config import init_project
 from .db import Database
-from .models import authorize, canonical_json, digest
+from .models import authorize, canonical_json
 
 
 class UsageError(ValueError):
@@ -101,6 +101,8 @@ def build_parser() -> Parser:
     board.add_argument("--panel", choices=("all", "composer", "arch", "tasks"), default="all",
                        help="完整看板、任务录入、流程架构或任务列表，默认 all")
     board.add_argument("--once", action="store_true", help="输出一次快照后退出")
+    board.add_argument("--workspace-root", type=Path, help=argparse.SUPPRESS)
+    board.add_argument("--json", action="store_true", help="输出供 Rex Block 使用的只读任务摘要后退出")
     board.add_argument("--plain", action="store_true", help="纯文本快照，适合手机和非交互终端")
     board.add_argument("--osc-status", action="store_true", help="在本终端限量上报 OSC 7501 状态")
     web = command("web", "启动本地实时 Web 看板，默认只读，Ctrl+C 停止")
@@ -228,12 +230,31 @@ def _events(db, args, role, worker_task, token):
 def run(args: argparse.Namespace):
     cmd = args.command
     repo = getattr(args, "repo", Path.cwd())
+    if cmd == "board" and args.workspace_root is not None:
+        authorize("lead")  # Only human workspaces can be restored in a fresh terminal.
+        root = args.workspace_root
+        if (not root.is_absolute() or not repo.is_absolute() or root.is_symlink()
+                or args.panel == "all" or args.once or args.plain or args.osc_status or args.json):
+            raise UsageError("工作区恢复需要明确的项目、状态目录与交互面板")
+        from .config import state_root
+        if "REX_FLOW_STATE_DIR" in os.environ and state_root() != root.resolve():
+            raise UsageError("工作区状态目录已变化，请重新打开看板")
+        from . import board
+        previous = os.environ.get("REX_FLOW_STATE_DIR")
+        os.environ["REX_FLOW_STATE_DIR"] = str(root)
+        try:
+            return board.run(repo, panel=args.panel, workspace=True)
+        finally:
+            if previous is None:
+                del os.environ["REX_FLOW_STATE_DIR"]
+            else:
+                os.environ["REX_FLOW_STATE_DIR"] = previous
     if cmd == "board" and "REX_FLOW_ATTEMPT_TOKEN" in os.environ:
         # An authenticated worker may view only the equivalent of its own
         # show/events in Textual. Never fall back to the project-wide board.
         role = authorize("show")
         if (role not in {"coder", "reviewer", "verifier"} or args.once
-                or args.plain or args.osc_status):
+                or args.plain or args.osc_status or args.json):
             raise PermissionError("任务令牌不能读取项目看板")
         from . import board
         with Database(repo, readonly=True) as db:
@@ -245,6 +266,10 @@ def run(args: argparse.Namespace):
         return lead.command(repo, args)
     if cmd == "board":
         from . import board
+        if args.json:
+            if args.plain or args.osc_status or args.panel != "all":
+                raise UsageError("--json 不能与 --plain、--osc-status 或分面板同时使用")
+            return board.block_snapshot(repo)
         return board.run(repo, once=args.once, plain=args.plain, osc_status=args.osc_status,
                          panel=args.panel)
     if cmd == "web":
@@ -301,11 +326,8 @@ def run(args: argparse.Namespace):
                 authorize("board")
                 if worker_task:
                     raise PermissionError("任务令牌不能查询项目身份")
-                root = str(db.directory.parent)
-                target = db.config["target_ref"]
-                return {"key": digest([str(db.repo), root, target])[:16],
-                        "repo": str(db.repo), "state_root": root, "project": db.repo.name,
-                        "branch": target.removeprefix("refs/heads/")}
+                from . import board
+                return board.identity(db.config, db.directory)
             if args.op_id is not None:
                 if worker_task:
                     raise PermissionError("任务令牌不能查询合入操作")
@@ -371,7 +393,7 @@ def main(argv=None) -> int:
     try:
         args = build_parser().parse_args(argv)
         result = run(args)
-        if args.command not in {"board", "web"}:
+        if args.command not in {"board", "web"} or (args.command == "board" and args.json):
             print(canonical_json(result))
         if args.command == "doctor" and any(item["ok"] is not True for item in result):
             return 1

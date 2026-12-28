@@ -230,6 +230,12 @@ class NativeActionsTest(IsolatedRex):
         self.assertEqual(args["properties"], {"mode": {"type": "string"}})
         self.assertNotIn("mode", args.get("required", []))
 
+    def test_opt_out_of_board_resume_keeps_all_actions(self):
+        report = self.check(f'dofile({json.dumps(str(PLUGIN), ensure_ascii=False)}).setup'
+                            f'{{bin={json.dumps(str(BIN), ensure_ascii=False)},resume=false}}')
+        self.assertEqual({a["name"] for a in report["actions"]}, ACTIONS)
+        self.assertNotIn("rexflow-board", {rule["name"] for rule in report.get("resume_rules", [])})
+
     def test_board_reuses_board3_for_mac_phone_and_cli_without_extra_tabs(self):
         self.client("""
             local sid = "session:explicit"
@@ -333,9 +339,10 @@ class NativeActionsTest(IsolatedRex):
                 rex.ui.pick = function(opts)
                     picks = picks + 1
                     assert(opts.timeout > 0 and opts.timeout < 26)
-                    assert(opts.title:find("工作区") and #opts.items == 2)
+                    assert(opts.title:find("工作区") and #opts.items == 3)
                     assert(opts.items[1].id == "board3" and opts.items[1].title:find("看板"))
                     assert(opts.items[2].id == "lead3" and opts.items[2].title:find("总控"))
+                    assert(opts.items[3].id == "view" and opts.items[3].title:find("仅查看"))
                     return mode
                 end
                 assert(run("workspace").mode == mode)
@@ -345,6 +352,16 @@ class NativeActionsTest(IsolatedRex):
                 assert(cmd[4] == "lead" and cmd[5] == "open")
                 assert(cmd[6] == "--mode" and cmd[7] == (i <= 2 and "board3" or "lead3"))
             end
+        """)
+
+    def test_view_shortcut_never_reconnects_a_bound_lead(self):
+        self.client("""
+            lead.status = "offline"
+            local answers = {"view", "here"}
+            rex.ui.pick = function() return table.remove(answers, 1) end
+            assert(run("workspace").mode == "view")
+            assert(#starts == 0 and #calls == 0 and #lead_calls == 2)
+            assert(lead_calls[2][5] == "view" and lead_calls[2][7] == "session:explicit")
         """)
 
     def test_workspace_cancellation_and_invalid_inputs_never_create_or_retry(self):

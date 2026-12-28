@@ -1,6 +1,7 @@
 -- Load in init.lua with dofile("/absolute/path/rex_flow_plugin.lua").setup{bin=..., repo=...}
 local M = {}
-local wizard = dofile(assert(debug.getinfo(1, "S").source:gsub("^@", ""):match("^(.*)/[^/]+$")) .. "/lead.lua")
+local here = assert(debug.getinfo(1, "S").source:gsub("^@", ""):match("^(.*)/[^/]+$"))
+local wizard = dofile(here .. "/lead.lua")
 
 local function text(value, length)
     local s = tostring(value or ""):gsub("%c", " ")
@@ -60,6 +61,16 @@ function M.setup(opts)
     local bin, repo = opts.bin, opts.repo
     assert(type(bin) == "string" and bin:sub(1,1) == "/", "bin 需要绝对路径")
     assert(not repo or (type(repo) == "string" and repo:sub(1,1) == "/"), "repo 需要绝对路径")
+    -- Rex matches interpreted scripts by their absolute path. Never trust a
+    -- general Python runner, an Agent, a worker board or arbitrary CLI flags.
+    local root = here:match("^(/.+)/lua$")
+    if opts.resume ~= false and root and rex.set and rex.match and rex.match.under then
+        rex.set("resume.trust.rexflow-board", {
+            command={root .. "/bin/rex-flow", "--repo", rex.match.under("/"), "board",
+                     "--panel", {"composer", "arch", "tasks"}, "--workspace-root", rex.match.under("/")},
+            detect=true,
+        })
+    end
     local function argv(deadline, ...)
         return {bin, "--repo", deadline.repo or "/", ...}
     end
@@ -222,12 +233,13 @@ function M.setup(opts)
         })
     end)
 
-    action("rexflow_workspace", "打开三窗格工作区", function(deadline, ctx, args)
+    action("rexflow_workspace", "打开工作区 · 三窗格或只读", function(deadline, ctx, args)
         local mode = args.mode
         if mode == nil then
             mode = pick(deadline, "选择工作区布局", {
                 {id="board3", title="看板工作区（board3）", subtitle="任务录入 · 流程架构 · 任务列表"},
                 {id="lead3", title="总控工作区（lead3）", subtitle="交互式 Lead · 流程架构 · 任务列表"},
+                {id="view", title="仅查看看板", subtitle="单窗任务与详情 · 不绑定或唤醒 Lead"},
             }, 5)
             if mode == nil then return end
         end

@@ -103,7 +103,8 @@ class WorkspaceTests(unittest.TestCase):
             env["REX_FLOW_ROLE"] = "lead"
         else:
             self.assertEqual(options["command"], [str(ROOT / "bin/rex-flow"), "--repo",
-                                                   str(self.repo), "board", "--panel", kind])
+                                                   str(self.repo), "board", "--panel", kind,
+                                                   "--workspace-root", str(self.state)])
         self.assertEqual(options["env"], env)
 
     def test_keyboard_uses_only_invoking_rex_block_and_tolerates_refusal(self):
@@ -192,6 +193,27 @@ class WorkspaceTests(unittest.TestCase):
         self.runner.side_effect = [reply(VIEW), reply(dict(CREATED, block_ids=["block:tasks"]))]
         self.bridge.open_workspace(SID, self.repo, "view")
         self.check_pane(self.api(1, "new_window")["layout"], "tasks")
+
+    def test_view_uses_only_matching_native_registration_and_never_retries_creation(self):
+        key = "0123456789abcdef"
+        name = "io.github.real-jacket.rexflow"
+        flavor = name + ".board_" + key
+        item = dict(flavor=flavor, ui=["terminal"])
+        plugin = dict(plugin=name, name=name, flavors=[item])
+        created = dict(CREATED, block_ids=["block:tasks"])
+        for wrong in ({}, dict(plugin, plugin="other"), dict(plugin, flavors=[dict(item, ui=None)]),
+                      dict(plugin, flavors=[dict(item, flavor=flavor + "a")])):
+            self.runner.reset_mock()
+            self.runner.side_effect = [reply({"creators": [wrong]}), reply(VIEW), reply(created)]
+            self.bridge.open_workspace(SID, self.repo, "view", board_key=key)
+            self.check_pane(self.api(2, "new_window")["layout"], "tasks")
+        self.runner.reset_mock()
+        self.runner.side_effect = [reply({"creators": [plugin]}), reply(VIEW), reply({}, 1)]
+        with self.assertRaises(rex.RexError):
+            self.bridge.open_workspace(SID, self.repo, "view", board_key=key)
+        self.assertEqual(self.runner.call_count, 3)
+        self.assertEqual(self.api(2, "new_window")["layout"]["block"],
+                         dict(flavor=flavor, options={}, label="任务看板"))
 
     def test_new_group_is_atomic_and_pins_role(self):
         window = dict(CREATED, block_ids=["block:lead"])

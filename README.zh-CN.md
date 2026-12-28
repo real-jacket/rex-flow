@@ -70,7 +70,7 @@ rex-flow --help
 
 ## 安装 Rex 插件
 
-Lua 模块在 Rex 主机上注册 7 个[自定义动作](https://www.superlogical.com/rex/docs/customize/actions)。Python 看板运行在普通终端窗格中。此接入方式兼容 Rex 1.0.1，无需启用实验性的 Block Plugin 接口。
+Lua 模块在 Rex 主机上注册 7 个[自定义动作](https://www.superlogical.com/rex/docs/customize/actions)。Python 看板运行在普通终端窗格中，兼容 Rex Server 1.0.1。Rex Server 1.1.0-preview.4 还支持[重启后恢复看板并重连已核验的 Lead](docs/USAGE.zh-CN.md#server-restore)，也可单独试用[只读 Lua Block](docs/USAGE.zh-CN.md#native-block)。
 
 完成安装后，在 rex-flow 目录执行 `pwd`，用输出的绝对路径替换下方示例路径。将片段加入主机上的 [Rex 配置文件](https://www.superlogical.com/rex/docs/customize/config)，通常为 `~/.config/rex/init.lua`。同一配置只加载一次。
 

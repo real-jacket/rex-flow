@@ -72,7 +72,7 @@ Look for `T-001` marked **待派发** (queued). Press `i` to start another task,
 
 ## Install the Rex plugin
 
-The Lua module registers seven [custom actions](https://www.superlogical.com/rex/docs/customize/actions) on the Rex host. Python runs the board in ordinary terminal panes. This integration works with Rex 1.0.1 and does not require the experimental Block Plugin API.
+The Lua module registers seven [custom actions](https://www.superlogical.com/rex/docs/customize/actions) on the Rex host. Python runs the board in ordinary terminal panes. This integration works with Rex Server 1.0.1. On Rex Server 1.1.0-preview.4, the plugin also supports [restoring a workspace and reconnecting a verified Lead](docs/USAGE.md#server-restore). The [read-only Lua Block preview](docs/USAGE.md#native-block) is optional.
 
 After the quick start, use `pwd` in the checkout to get the absolute path. Add this snippet once to [Rex's configuration file](https://www.superlogical.com/rex/docs/customize/config) on the host, usually `~/.config/rex/init.lua`. Replace the example path.
 

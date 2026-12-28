@@ -2,7 +2,7 @@
 
 **English** · [简体中文](USAGE.zh-CN.md)
 
-[Quick start](../README.md#quick-start) · [Rex actions](#rex-actions) · [Lead setup](#lead-setup) · [Board controls](#board-controls) · [Test policy](#verification-policy) · [Task workflow](#task-workflow) · [Manual listener](#watch-lead) · [Recovery](#recovery)
+[Quick start](../README.md#quick-start) · [Rex actions](#rex-actions) · [Lead setup](#lead-setup) · [Server restart](#server-restore) · [Read-only preview](#native-block) · [Board controls](#board-controls) · [Test policy](#verification-policy) · [Task workflow](#task-workflow) · [Manual listener](#watch-lead) · [Recovery](#recovery)
 
 For a trial without any agent or existing project, use the [temporary repository demo](../README.md#try-one-task-without-an-agent). For a real project, run the following in its main worktree. Check that the path and branch are the ones you intend to manage.
 
@@ -26,17 +26,63 @@ In Rex on Mac, press `⇧⌘P` and search for `rex-flow`. The actions have Chine
 | --- | --- | --- |
 | `rexflow_board` | 打开任务看板 | Connect a Lead, open the board or return to the existing tab |
 | `rexflow_lead` | 管理 Lead · 绑定与交接 | Reconnect, hand off, unbind or resolve an interrupted delivery |
-| `rexflow_workspace` | 打开三窗格工作区 | Choose the `board3` or `lead3` layout |
+| `rexflow_workspace` | 打开工作区 · 三窗格或只读 | Choose `board3`, `lead3` or a read-only task list |
 | `rexflow_web` | 打开只读 Web 看板链接 | Open or focus the tab that serves the read-only web board |
 | `rexflow_add` | 添加任务 | Queue a title from a native prompt |
 | `rexflow_status` | 查看任务状态 | Inspect tasks and merge operations |
 | `rexflow_confirm_merge` | 确认合入固定提交 | Inspect one candidate and explicitly confirm its merge |
 
-**Compatibility.** The module uses Rex [custom actions](https://www.superlogical.com/rex/docs/customize/actions) and [native prompts and pickers](https://www.superlogical.com/rex/docs/customize/custom-ui). Registration was checked in an isolated Rex 1.0.1 configuration. It targets local sessions and requires no third-party plugin manager. The board uses terminal panes. It does not register a [preview Block Plugin](https://www.superlogical.com/rex/changelog).
+**Compatibility.** The module uses Rex [custom actions](https://www.superlogical.com/rex/docs/customize/actions) and [native prompts and pickers](https://www.superlogical.com/rex/docs/customize/custom-ui). The seven actions work with Rex Server 1.0.1, target local sessions and require no third-party plugin manager. The optional Block below is disabled by default.
 
 If actions are missing, check the [server configuration path](https://www.superlogical.com/rex/docs/customize/config), the absolute paths in the snippet and the executable bit on `bin/rex-flow`. Load the module only once. Recheck the file and reload on the same host. Reloading affects connected clients. Rex limits a picker to 2,000 items. The task picker paginates, but the group and conversation pickers currently do not.
 
 To disable the plugin, resolve any pending deliveries in Manage Lead and unbind projects as needed. Remove the snippet, check the configuration and reload. Removing the actions leaves existing processes, worktrees and task data intact.
+
+<a id="native-block"></a>
+
+### Try the read-only Lua Block
+
+Open the [five captured views](rex-native-preview.html) in a browser from your checkout. The demo uses an isolated server and sample tasks. The 48-column views simulate a narrow pane.
+
+Mac and Server versions differ. For example, [Mac Snapshot 1.0.3 build 2528](https://blob.superlogical.com/public/rex-app/snapshot-arm64/appcast.xml) bundles [Rex Server 1.1.0-preview.4](https://www.superlogical.com/rex/changelog?platform=server). Check the running server's `rex_version` with `rex --autostart=false server status --json`. The separate `rex version` command identifies the CLI. If you switch servers in [Settings → Server → Server Version](https://www.superlogical.com/rex/docs/reference/mac-settings), save your work first. Restarting the server can interrupt active programs.
+
+To test the read-only Block and workspace recovery without updating your server, run the following from the checkout with an official preview CLI. The tests use temporary projects, private sockets and isolated configurations. Only the test server restarts. With the stable 1.0.1 CLI, the optional Block declaration is ignored and the server restart test is skipped.
+
+```bash
+REX_BIN="/absolute/path/to/preview/rex" .venv/bin/python -m unittest \
+  tests/test_rex_block.py tests/test_rex_restore.py -v
+```
+
+To enable it on a trusted **preview server**, keep the seven actions above. Create `rex_flow_preview.lua` next to that server's `init.lua`. Use absolute paths and choose a project already registered with `rex-flow init`. The module checks the project at load time. Anyone with access to the Block can read task titles, status, reasons and brief excerpts. Enable it only where everyone is authorized to read this project.
+
+```lua
+local root = "/absolute/path/to/rex-flow"
+dofile(root .. "/lua/rex_flow_block.lua").setup {
+    bin = root .. "/bin/rex-flow", repo = "/absolute/path/to/project",
+}
+```
+
+Add the following to that server's `init.lua`. The block runs in its own Lua module.
+
+```lua
+if rex.plugin then
+    rex.plugin{name="io.github.real-jacket.rexflow", module="rex_flow_preview"}
+end
+```
+
+Run `rex --autostart=false config check` and, on success, `rex --autostart=false config reload`. Check `rex block types` for `io.github.real-jacket.rexflow.board_<key>`. The 16-character suffix is the `key` from `rex-flow --repo "$REPO" status --board-identity`. It identifies the main repository, state directory and target branch. To disable the Block, close its panes, remove the declaration and reload.
+
+In the command palette, choose **rex-flow · 打开工作区 · 三窗格或只读 → 仅查看看板** and select the project. You can also use the full group ID from `rex --autostart=false session list --short=false`.
+
+```bash
+rex-flow --repo "$REPO" lead view --session-id "$REX_SESSION_ID"
+```
+
+This opens or focuses the matching tab without binding or waking a Lead. The CLI checks the running server for the project's specific terminal Block. If the CLI or server lacks support, the module is absent or the project differs, the action opens the standard read-only task pane. A failed creation is never retried automatically.
+
+The Block refreshes every five seconds through `rex-flow board --json`. **↑/↓** or **j/k** move, **←/→** filter, **Enter** opens details, **Esc** returns and **r** refreshes. Counts cover up to 100 recently updated tasks. The list and details sit side by side at 108 columns or wider. Below 64 columns, each task uses two lines. The minimum size is 40 × 12. This preview supports keyboard navigation. Use the standard board for touch controls, task entry, attachments and Lead management.
+
+The [native UI evaluation (Chinese)](REX-NATIVE-UI-REVIEW.md) compares keyboard response, refresh costs and narrow layouts.
 
 <a id="lead-setup"></a>
 
@@ -72,6 +118,26 @@ rex-flow --repo "$REPO" lead open
 ```
 
 To reuse a group, replace `--group "Engineering"` with `--session-id "$REX_SESSION_ID"` from the next section. If the command times out, inspect the group and Lead status before retrying.
+
+<a id="server-restore"></a>
+
+### After a Rex Server restart
+
+Reopening the Mac or iPhone client leaves the server processes running. When the server itself restarts, Rex [restores the session and panes](https://www.superlogical.com/rex/docs/features/session-restore) and uses each program's resume record to restart it. The following behavior was tested on Rex Server 1.1.0-preview.4.
+
+1. With the plugin loaded, newly launched **board panes** include the project, panel and state root in their arguments. The [resume rule](https://www.superlogical.com/rex/docs/customize/resume-rules) named `rexflow-board` matches only the installed board command. Relaunch older panes once to pick up the new arguments. This does not reopen deliberately closed tabs or restore drafts, filters or scroll positions.
+2. The pipeline pane in the original group checks the **bound Lead** at startup and every 15 seconds while offline. Once Rex restores the agent, rex-flow verifies the host, group, window, pane, working directory and executable. A new process or server instance also requires the same trusted conversation ID before and after restart. One listener resumes from the saved event cursor. Standalone boards and read-only lists never start a listener.
+3. If the pane contains a shell, the agent has no trusted conversation ID or the conversation changed, use **管理 Lead** to verify and select the correct conversation. For **待核对**, check the last delivery first. Recovery never guesses the focused pane, starts a replacement agent or repeats an uncertain delivery.
+
+An **Online** badge confirms the listener can receive events now. Reconnecting after a restart also requires a trusted conversation record for the agent pane.
+
+| What you see | What to do |
+| --- | --- |
+| A board tab was closed deliberately | Choose **打开任务看板** to reopen it for the existing binding. For a read-only tab, use **仅查看看板**. |
+| The tab returned but its panes show shell prompts | Check that the server loaded the rule and the installation path is still valid. Reopening an existing tab only focuses it. Once you have verified all three panes are unused shells, close that old `board3` tab and open a fresh one. Keep the dedicated Lead pane open. |
+| The board is back but the Lead is offline | Check the original conversation in **管理 Lead**. If its process changed without a verified conversation ID, explicitly select the correct conversation. Do not start a second listener. |
+
+On the server host, check the rule with `rex --autostart=false config check` and the listener with `rex-flow --repo "$REPO" lead status`. To diagnose a pane, set `sid` and `bid` to its full IDs and run `rex --autostart=false block call -s "$sid" -b "$bid" program_resume_records`. Inspect `chosen`, `trusted` and `rule`. **Keep the output private. It may contain sensitive arguments or environment variables.** To disable the board rule, add `resume = false` to the plugin's `setup` table, check the configuration and reload. This leaves Lead bindings intact.
 
 ## Open or restore a board
 
@@ -312,6 +378,7 @@ By default, each project has a directory under `~/.local/state/rex-flow/<project
 | --- | --- |
 | `config.json` | Target branch, concurrency, resource rules and verification policy |
 | `state.db` | SQLite task state, operations and audit events. Use the CLI for changes. |
+| `lead.json` | Managed binding, event cursor and any delivery awaiting confirmation. Use **管理 Lead** to resolve it. |
 | `briefs/` | Task briefs and attachment copies |
 | `worktrees/` | Isolated Git worktrees |
 | `artifacts/` | Review inputs, patches and reports |

@@ -1,4 +1,4 @@
-"""Small, non-autostarting Rex 1.0.1 bridge. Never retry a creation request."""
+"""Non-autostarting Rex bridge. Never retry a creation request."""
 
 import json
 import os
@@ -12,6 +12,7 @@ from .models import digest
 
 
 _FLOW = Path(__file__).resolve().parents[2] / "bin" / "rex-flow"
+_PLUGIN = "io.github.real-jacket.rexflow"
 _APP = "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
 _SERVER = ("~/Library/Application Support/com.superlogical.rex/"
            "RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex")
@@ -62,7 +63,7 @@ def _command(cwd, argv) -> tuple[str, list[str]]:
     return str(path), list(argv)
 
 
-def _workspace_layout(path, mode, state_dir, agent="agy"):
+def _workspace_layout(path, mode, state_dir, agent="agy", *, flavor=None):
     def pane(label, argv, **env):
         if state_dir is not None:
             env["REX_FLOW_STATE_DIR"] = state_dir
@@ -76,7 +77,10 @@ def _workspace_layout(path, mode, state_dir, agent="agy"):
                           "label": label, "options": options}}
 
     def panel(label, name):
-        return pane(label, [str(_FLOW), "--repo", path, "board", "--panel", name])
+        # Rex does not restore REX_* variables. Keep the root in the exact
+        # workspace command matched by the plugin, never in a shell string.
+        return pane(label, [str(_FLOW), "--repo", path, "board", "--panel", name,
+                            "--workspace-root", state_dir or str(state_root())])
 
     def split(direction, before, after, ratio=0.5):
         # Rex gives the ratio to 'before' (left for horizontal, top for vertical).
@@ -85,6 +89,8 @@ def _workspace_layout(path, mode, state_dir, agent="agy"):
     arch = panel("流程架构", "arch")
     tasks = panel("任务看板", "tasks")
     if mode == "view":
+        if flavor:
+            return {"block": {"label": "任务看板", "flavor": flavor, "options": {}}}
         return tasks
     if mode == "board3":
         top = split("horizontal", panel("任务录入", "composer"), arch, ratio=0.40)
@@ -127,17 +133,20 @@ def _entries(parent, key):
     return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
 
 
-def _workspace_label(path, mode):
+def _workspace_label(path, mode, flavor=None):
     state_dir = str(state_root()) if "REX_FLOW_STATE_DIR" in os.environ else None
     name = "".join(c for c in Path(path).name if c.isprintable())[:48]
+    if flavor:
+        return f"rex-flow · {name} · 只读 · {flavor.rsplit('_', 1)[1]}"
     return f"rex-flow {mode} · {name} · {digest([path, state_dir])[:12]}"
 
 
-def _complete(window, mode, lead_block=None):
+def _complete(window, mode, lead_block=None, *, flavor=None):
     blocks = [b for layer in _entries(window, "layers") for b in _entries(layer, "blocks")]
     expected = {"任务看板"} if mode == "view" else {
         "流程架构", "任务看板", "任务录入" if mode == "board3" else "Lead 总控"}
     return (len(blocks) == len(expected) and {b.get("label") for b in blocks} == expected
+            and (not flavor or blocks[0].get("flavor") == flavor)
             and len({b.get("block_id") for b in blocks if b.get("block_id")}) == len(expected)
             and (not lead_block or any(b.get("block_id") == lead_block and b.get("label") == "Lead 总控"
                                        for b in blocks)))
@@ -254,13 +263,31 @@ class RexBridge:
                              _target(label), "--", *command)
         return _creation(created, "window_id")
 
-    def create_tab(self, session_id, group, repo, mode, key, agent=None):
+    def _view_flavor(self, board_key):
+        """Check the live server's exact project registration before creating a tab."""
+        if not board_key:
+            return None
+        flavor = f"{_PLUGIN}.board_{board_key}"
+        try:
+            types = self._json("block", "types", "--json")
+        except RexError:
+            return None
+        for creator in _entries(types, "creators"):
+            if creator.get("plugin") == _PLUGIN and creator.get("name") == _PLUGIN:
+                if any(item.get("flavor") == flavor and isinstance(item.get("ui"), list)
+                       and "terminal" in item["ui"]
+                       for item in _entries(creator, "flavors")):
+                    return flavor
+        return None
+
+    def create_tab(self, session_id, group, repo, mode, key, agent=None, *, board_key=None):
         """Create exactly one Lead or read-only tab, optionally as a group's first window."""
         if mode not in ("lead", "lead3", "view") or bool(session_id) == bool(group):
             raise RexError("请选择现有分组或新分组")
         path = str(_cwd(repo).resolve())
-        layout = _workspace_layout(path, mode, str(state_root()), agent)
-        label = _workspace_label(path, "view") if mode == "view" else "Lead · " + Path(path).name[:64]
+        flavor = self._view_flavor(board_key) if mode == "view" else None
+        layout = _workspace_layout(path, mode, str(state_root()), agent, flavor=flavor)
+        label = _workspace_label(path, "view", flavor) if mode == "view" else "Lead · " + Path(path).name[:64]
         window = dict(window_label=label, layout=layout)
         if session_id:
             sid = _target(session_id)
@@ -295,7 +322,7 @@ class RexBridge:
         self._api(sid, "session.focus_window", window_id=wid)
         return dict(session_id=sid, window_id=wid, mode="lead3")
 
-    def open_workspace(self, session_id, repo, mode="board3") -> dict:
+    def open_workspace(self, session_id, repo, mode="board3", *, board_key=None) -> dict:
         """Focus the matching tab, or create its entire three-pane layout once."""
         if mode not in ("board3", "lead3", "view"):
             raise RexError("工作区模式必须为 board3 或 lead3")
@@ -303,7 +330,8 @@ class RexBridge:
             raise RexError("需显式指定有效的 Rex 会话")
         path = str(_cwd(repo).resolve())
         state_dir = str(state_root()) if "REX_FLOW_STATE_DIR" in os.environ else None
-        label = _workspace_label(path, mode)
+        flavor = self._view_flavor(board_key) if mode == "view" else None
+        label = _workspace_label(path, mode, flavor)
 
         view = self._api(session_id, "session.view")
         revision = _revision(view)
@@ -319,7 +347,7 @@ class RexBridge:
         result = {"session_id": sid, "mode": mode, "window_label": label}
         count = 1 if mode == "view" else 3
         for window in windows:
-            if window.get("label") == label and _complete(window, mode):
+            if window.get("label") == label and _complete(window, mode, flavor=flavor):
                 wid = _target(window.get("window_id"))
                 focused = self._api(sid, "session.focus_window", window_id=wid)
                 return dict(result, window_id=wid, revision=_revision(focused), created=False)
@@ -328,7 +356,7 @@ class RexBridge:
         # deliberate close advances the revision and permits a fresh workspace.
         key = "rex-flow/workspace/" + digest([sid, label, revision])
         created = self._api(sid, "session.new_window", window_label=label, focus=True,
-                            idempotency_key=key, layout=_workspace_layout(path, mode, state_dir))
+                            idempotency_key=key, layout=_workspace_layout(path, mode, state_dir, flavor=flavor))
         blocks = created.get("block_ids")
         if not isinstance(blocks, list) or len(blocks) != count or len({_target(b) for b in blocks}) != count:
             raise RexError("Rex 创建结果缺少独立窗格 ID，请先核对现场")
@@ -362,6 +390,10 @@ class RexBridge:
     def block_status(self, session_id, block_id) -> dict:
         return self._json("block", "call", "-s", _target(session_id), "-b", _target(block_id),
                           "program_status")
+
+    def block_resume(self, session_id, block_id) -> dict:
+        return self._json("block", "call", "-s", _target(session_id), "-b", _target(block_id),
+                          "program_resume_records")
 
     def close_block(self, session_id, block_id) -> dict:
         return self._api(session_id, "block.close", block_id=_target(block_id))

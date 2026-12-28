@@ -6,6 +6,7 @@ import curses
 import fcntl
 import json
 import os
+from pathlib import Path
 import re
 import sqlite3
 import sys
@@ -13,7 +14,7 @@ import time
 import unicodedata
 
 from .config import load_config, project_dir
-from .models import TERMINAL_STATES
+from .models import TERMINAL_STATES, digest
 
 POLL_SECONDS = 1.0
 OSC_LIMIT = 8
@@ -247,17 +248,11 @@ def _gui_guidance(task, states):
     return reason, command
 
 
-def _read_snapshot(conn, directory, *, gui, panel="all"):
-    """Keep the read transaction short and release it before input or rendering."""
-    active_only = "t.state NOT IN ('merged','failed','cancelled')"
-    task_order = ("ORDER BY e.updated DESC, e.last_seq DESC, t.rowid DESC" if gui
-                  else f"WHERE {active_only} ORDER BY t.rowid")
-    with conn:
-        conn.execute("BEGIN")
-        seq = conn.execute("SELECT coalesce(max(seq),0) FROM events").fetchone()[0]
-        events = conn.execute("SELECT * FROM events ORDER BY seq DESC LIMIT ?",
-                              (20 if panel == "arch" else 5,)).fetchall() if gui else []
-        rows = conn.execute(f"""
+_RECENT = "ORDER BY e.updated DESC, e.last_seq DESC, t.rowid DESC"
+
+
+def _task_rows(conn, task_order):
+    return conn.execute(f"""
             SELECT t.*, e.updated, a.role AS active, ac.root AS evidence, m.op_id AS queued_op
             FROM tasks t
             LEFT JOIN (SELECT task_id, max(created_at) AS updated, max(seq) AS last_seq
@@ -269,6 +264,19 @@ def _read_snapshot(conn, directory, *, gui, panel="all"):
                                  AND m.status='queued' AND t.state='ready_to_merge'
             {task_order}
         """).fetchall()
+
+
+def _read_snapshot(conn, directory, *, gui, panel="all"):
+    """Keep the read transaction short and release it before input or rendering."""
+    active_only = "t.state NOT IN ('merged','failed','cancelled')"
+    task_order = (_RECENT if gui
+                  else f"WHERE {active_only} ORDER BY t.rowid")
+    with conn:
+        conn.execute("BEGIN")
+        seq = conn.execute("SELECT coalesce(max(seq),0) FROM events").fetchone()[0]
+        events = conn.execute("SELECT * FROM events ORDER BY seq DESC LIMIT ?",
+                              (20 if panel == "arch" else 5,)).fetchall() if gui else []
+        rows = _task_rows(conn, task_order)
         if panel == "arch":
             reports = []
         elif gui:
@@ -482,7 +490,71 @@ def open_reader(config, directory):
         raise
 
 
-def run(repo, *, once=False, plain=False, osc_status=False, panel="all"):
+def identity(config, directory):
+    """Keep the same board key across the action picker and native block."""
+    main, root, target = config["main_repo"], str(directory.parent), config["target_ref"]
+    return {"key": digest([main, root, target])[:16], "repo": main, "state_root": root,
+            "project": Path(main).name, "branch": target.removeprefix("refs/heads/")}
+
+
+def conflict_file(detail):
+    """A conflict list may be followed by the private path to a retained worktree."""
+    try:
+        paths, _ = json.JSONDecoder().raw_decode(detail.lstrip())
+    except (ValueError, RecursionError):
+        return "", 0
+    if isinstance(paths, list) and paths and isinstance(paths[0], str):
+        return _text(Path(paths[0]).name), len(paths)
+    return "", 0
+
+
+def _block_reason(task):
+    reason = _text(task["reason"]).strip()
+    if reason == state_label(task):
+        return ""
+    kind, _, detail = reason.partition(" ")
+    if kind == "rebase_conflict":
+        filename, count = conflict_file(detail)
+        return filename + (f" ×{count}" if count > 1 else "")
+    if kind == "scope_violation":
+        path = detail.strip().removeprefix("路径未预约").strip().strip("'\"")
+        return "路径越界 · " + (Path(path).name or "未预约路径")
+    return reason
+
+
+def block_snapshot(repo):
+    """Limit the plugin response to recent display fields, never raw database rows."""
+    config = load_config(repo)
+    directory = project_dir(repo)
+    with closing(open_reader(config, directory)) as conn, conn:
+        conn.execute("BEGIN")
+        seq = conn.execute("SELECT coalesce(max(seq),0) FROM events").fetchone()[0]
+        # Upstream dependencies can fall outside the recent window. Only load
+        # their state, never all historical briefs, reports or event payloads.
+        states = dict(conn.execute("SELECT task_id, state FROM tasks"))
+        rows = [dict(row) for row in _task_rows(conn, _RECENT + " LIMIT 100")]
+    for task in rows:
+        _describe(task, states, _gui_guidance)
+    project = identity(config, directory)
+
+    def excerpt(value, limit):
+        text = _text(value)
+        return text if len(text) <= limit else text[:limit - 1] + "…"
+
+    return {
+        "key": project["key"], "project": _text(project["project"]), "branch": _text(project["branch"]),
+        "seq": seq, "total": len(states),
+        "tasks": [
+            dict(id=_text(t["task_id"]), state=_display_state(t), label=state_label(t),
+                 attention=_needs_attention(t) or t["state"] == "failed", time=t["time"],
+                 title=excerpt(t["title"], 200), reason=excerpt(_block_reason(t), 160),
+                 brief=excerpt(t["brief"], 320))
+            for t in rows
+        ],
+    }
+
+
+def run(repo, *, once=False, plain=False, osc_status=False, panel="all", workspace=False):
     """Use Textual on an interactive terminal, falling back to curses or a snapshot."""
     config = load_config(repo)
     directory = project_dir(repo)
@@ -492,7 +564,7 @@ def run(repo, *, once=False, plain=False, osc_status=False, panel="all"):
                     and os.getenv("TERM", "dumb") not in {"", "dumb"}):
                 run_gui = _gui_entrypoint()
                 if run_gui is not None:
-                    return run_gui(repo, conn, config, directory, publisher, panel=panel)
+                    return run_gui(repo, conn, config, directory, publisher, panel=panel, workspace=workspace)
                 if panel == "all":
                     try:
                         return curses.wrapper(_interactive, conn, config, directory, publisher)
