@@ -286,6 +286,10 @@ rex-flow dispatch --repo "$REPO" T-001 --session-id "$REX_SESSION_ID" --cli code
 
 Use `--launch-mode local` instead of `--session-id "$REX_SESSION_ID"` to run in the foreground. A task token does not authorize a worker to act as a human or Lead.
 
+### Notify the Lead after each local commit
+
+From the active Coder tab, verify the changes, commit locally and run `rex-flow coder-done --summary "Fixed retry handling"`. The attempt token selects the task. A dirty worktree is rejected. Keep the tab open for follow-up edits and repeat after each round. The managed Lead or default manual listener receives the latest commit and summary for independent review while the task is still in `coding`. This notification leaves the attempt active and all review, acceptance and merge gates in place.
+
 ### Prepare, review and verify
 
 After the Coder delivers a clean commit and the task reaches `checking`, a human starts each check. The example assumes Codex wrote the change. Use Codex for review when Antigravity wrote it.
@@ -333,7 +337,7 @@ sid='session:replace-with-the-full-session-id'
 rex --autostart=false api call -s "$sid" session.view '{}'
 bid='block:replace-with-the-full-lead-pane-id'
 rex-flow --repo "$REPO" watch-lead --session-id "$sid" --lead-block "$bid" \
-  --events created,ready_to_merge,blocked,stalled --debounce 3 --poll-timeout 5
+  --events created,coder_ready,ready_to_merge,blocked,stalled --debounce 3 --poll-timeout 5
 ```
 
 Only a human or Lead without a task token can start a listener. The listener checks the target at startup and delivery. It never substitutes the focused pane. It limits text length and strips control characters. Treat incoming task text as untrusted. The listener sends reminders, leaving dispatch, approval and merge to their authorized operators.

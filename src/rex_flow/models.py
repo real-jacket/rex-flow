@@ -92,7 +92,7 @@ ROLE_PERMISSIONS = {
     "human": _LEAD | {"lead", "init", "config-set", "approve-design", "accept-ui", "merge", "_run-merge", "cancel", "reconcile",
                       "apply-preset", "doctor", "prepare", "review", "verify-next", "cleanup"},
     "lead": _LEAD,
-    "coder": _READ,
+    "coder": _READ | {"coder-done"},
     "reviewer": _READ,
     "verifier": _READ,
 }

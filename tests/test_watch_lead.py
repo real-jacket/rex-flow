@@ -108,6 +108,60 @@ class ProjectTests(unittest.TestCase):
         return watcher.watch_lead(self.db, SID, BID, once=True,
                                   **dict({"debounce": 0, "poll_timeout": 0.005}, **options))
 
+    def start_coder(self):
+        self.db.add("修复重试", owned_paths=["a"])
+        self.tree = self.repo.parent / "coder"
+        git(self.repo, "worktree", "add", "-qb", "flow/T-001", str(self.tree))
+        return self.db.start_attempt("T-001", "coder", git(self.tree, "rev-parse", "HEAD"),
+                                     worktree=self.tree, task_ref="flow/T-001")
+
+    def test_coder_done_repeat_preserves_attempt_and_wakes_latest(self):
+        attempt = self.start_coder()
+        before = self.db.task("T-001")
+        with patch.dict(os.environ, REX_FLOW_ROLE="coder", REX_FLOW_ATTEMPT_TOKEN=attempt["token"]):
+            for summary in ("旧" * 250, "\x1b[32m新提交\x1b[0m\n\x1b]0;隐藏\x07已验证\u202e"):
+                (self.tree / "a").write_text(summary)
+                git(self.tree, "add", "a")
+                git(self.tree, "commit", "-qm", "修改")
+                result = self.command("coder-done", "--summary", summary)
+                event = self.db.wait_events()[-1]
+                payload = dict(head_sha=git(self.tree, "rev-parse", "HEAD"), round=1, summary=summary[:200])
+                self.assertEqual(result, dict(task_id="T-001", kind="coder_ready", **payload))
+                self.assertEqual(event["kind"], "coder_ready")
+                self.assertEqual(event["payload"], payload)
+                self.assertEqual(self.db.task("T-001"), before)
+                self.assertEqual(self.db.validate_token("coder", attempt["token"]), "T-001")
+        self.assertEqual(self.once(from_seq=0)["tasks"], ["T-001"])
+        prompt = self.bridge.send_prompt.call_args.args[2]
+        for text in ("修复重试", "flow/T-001", payload["head_sha"][:12], "新提交 已验证", "保留任务 Tab", "向用户汇报"):
+            self.assertIn(text, prompt)
+        self.assertNotRegex(prompt, r"旧|隐藏|\x1b|\x07|\u202e")
+        self.db.stop_attempt("T-001", attempt["attempt_id"])
+        self.assertFalse(self.once(from_seq=0, events="coder_ready")["sent"])
+        self.bridge.send_prompt.assert_called_once()
+
+    def test_coder_done_rejects_dirty_wrong_task_role_and_expired_token(self):
+        attempt = self.start_coder()
+        token = attempt["token"]
+        for role in ("human", "lead", "reviewer", "verifier", "coder"):
+            with patch.dict(os.environ, REX_FLOW_ROLE=role, REX_FLOW_ATTEMPT_TOKEN=token):
+                if role == "human":
+                    del os.environ["REX_FLOW_ATTEMPT_TOKEN"]
+                if role == "coder":
+                    os.environ["REX_FLOW_ATTEMPT_TOKEN"] = "invalid"
+                self.command("coder-done", code=3)
+        with patch.dict(os.environ, REX_FLOW_ROLE="coder", REX_FLOW_ATTEMPT_TOKEN=token):
+            with self.assertRaises(PermissionError):
+                self.db.notify_coder_ready("T-002", token=token)
+            (self.tree / "a").write_text("未提交")
+            self.assertIn("git commit", self.command("coder-done", code=1)["error"])
+            git(self.tree, "add", "a")
+            self.assertIn("git commit", self.command("coder-done", code=1)["error"])
+        self.db.stop_attempt("T-001", attempt["attempt_id"])
+        with patch.dict(os.environ, REX_FLOW_ROLE="coder", REX_FLOW_ATTEMPT_TOKEN=token):
+            self.command("coder-done", code=3)
+        self.assertNotIn("coder_ready", [e["kind"] for e in self.db.wait_events()])
+
     def test_update_replaces_preserves_and_clears(self):
         self.db.add("上游")
         old = self.db.add("快速录入")

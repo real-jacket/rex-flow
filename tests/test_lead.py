@@ -1,5 +1,7 @@
 """Real project DB, synthetic Rex identities. Never open a real window or send agent input."""
 
+from contextlib import nullcontext
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -40,6 +42,8 @@ class LeadTests(unittest.TestCase):
         self.bridge = Mock(spec=RexBridge)
         self.bridge.whoami.return_value = {"host_id": "local"}
         self.bridge.block_exists.return_value = True
+        self.bridge.prompt_methods.return_value = {"format"}
+        self.bridge.has_draft.return_value = False
         self.bridge.send_prompt.return_value = {"submitted": True}
         self.bridge.create_tab.return_value = dict(session_id=SID, window_id="window:agent", block_ids=[BID])
         self.block = {"block_id": BID, "host_id": "local"}
@@ -155,6 +159,23 @@ class LeadTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "托管"):
             watcher.watch_lead(self.db, "session:another", "block:another", once=True, bridge=self.bridge)
         self.bridge.send_prompt.assert_not_called()
+
+    def test_managed_coder_ready_keeps_latest_payload_and_ignores_old_round(self):
+        self.bind()
+        task = self.db.add("检查修复")
+        self.db._move(task, "coding")
+        for summary in ("旧摘要", "\x1b[31m修复\x1b[0m\r\n完成\x07"):
+            self.db._event("T-001", "coder_ready", round=task["round"], head_sha="a" * 40, summary=summary)
+        self.tick()
+        prompt = self.bridge.send_prompt.call_args.args[2]
+        for value in ("coder_ready", "检查修复", "flow/T-001", "a" * 12, "修复 完成", "独立代码审查"):
+            self.assertIn(value, prompt)
+        self.assertNotRegex(prompt, r"旧摘要|\x1b|\x07|\r|\n")
+        self.record["updated_at"] = "stamp2"
+        self.db._event("T-001", "coder_ready", round=task["round"], head_sha="b" * 40, summary="过期")
+        self.db.conn.execute("UPDATE tasks SET round=round+1")
+        self.tick()
+        self.bridge.send_prompt.assert_called_once()
 
     def test_snapshot_only_current_work_then_restart_and_handoff(self):
         old = self.db.add("已结束")
@@ -273,14 +294,92 @@ class LeadTests(unittest.TestCase):
         self.tick()
         self.assertEqual(self.bridge.send_prompt.call_count, 2)
 
+    def rotate_agy(self):
+        self.resume_record("agy")
+        self.bridge.block_resume.return_value = {"records": []}
+        self.bind()
+        exe = Path(self.fg["path"])
+        old = exe.rename(exe.with_name("agy.1798527459106232000.old"))
+        exe.touch(mode=0o700)
+        self.fg.update(path=str(old), name=old.name)
+        self.record["owner"]["name"] = old.name
+        return old
+
+    def test_live_agy_update_preserves_binding_and_delivers_created_and_coder_ready(self):
+        self.rotate_agy()
+        target = self.state()["target"]
+        task = self.db.add("事件")
+        self.bridge.send_prompt.side_effect = lambda *a, **kw: RexBridge.send_prompt(self.bridge, *a, **kw)
+        self.assertTrue(self.tick())
+        self.assertIn("created", self.bridge.send_prompt.call_args.args[2])
+        self.db._move(task, "coding")
+        self.db._event("T-001", "coder_ready", round=task["round"], head_sha="a"*40, summary="完成")
+        self.assertTrue(self.tick())
+        self.bridge.send_prompt.assert_called_once()  # same idle receipt
+        self.record["updated_at"] = "stamp2"
+        self.assertTrue(self.tick())
+        self.assertIn("coder_ready", self.bridge.send_prompt.call_args.args[2])
+        self.assertEqual([c.args[0] for c in self.bridge._run.call_args_list],
+                         ["send", "send-key", "send", "send-key"])
+        self.assertEqual(self.state()["target"], target)
+        self.assertTrue(self.tick())
+        self.assertEqual(self.bridge.send_prompt.call_count, 2)
+
+    def test_rotated_agy_requires_existing_process_server_window_and_trusted_path(self):
+        old = self.rotate_agy()
+        self.db.add("保留")
+        with self.assertRaises(RexError):
+            self.inspect()  # never offer an .old binary as a new binding
+        for obj, changes in [(self.fg, dict(pid=99)), (self.fg, dict(cwd=str(self.root))),
+                             (self.bridge.whoami.return_value, dict(instance_id="other")),
+                             (self.win, dict(window_id="window:other")), (self.view, dict(windows=[])),
+                             (self.fg, dict(name="sh")), (self.fg, dict(path="/bin/sh"))]:
+            with self.subTest(changes=changes), patch.dict(obj, changes):
+                self.assertFalse(self.tick())
+        old.chmod(0o777)
+        self.assertFalse(self.tick())
+        old.unlink()
+        old.symlink_to(self.exe)
+        self.assertFalse(self.tick())
+        self.assertEqual(self.state()["last_seq"], 0)
+        self.bridge.send_prompt.assert_not_called()
+
+    def test_listener_retries_transient_rex_failure_without_losing_event(self):
+        self.bind()
+        self.db.add("必须送达一次")
+        self.bridge._api.side_effect = RexError("Rex 查询超时")
+
+        def advance(seconds):
+            self.assertGreater(seconds, 0)
+            status = self.command("status")
+            self.assertTrue(status["listener_running"])
+            if self.bridge._api.side_effect:
+                self.assertEqual(status["status"], "offline")
+                self.assertIn("超时", status["last_listener_error"]["reason"])
+                self.assertEqual(self.state()["last_seq"], 0)
+                self.bridge.send_prompt.assert_not_called()
+                self.bridge._api.side_effect = None
+            else:
+                self.assertEqual(status["status"], "busy")
+                self.stop.set()
+
+        with patch.object(watcher, "_stop_signals", return_value=nullcontext(self.stop)), \
+                patch.object(self.stop, "wait", side_effect=advance), \
+                patch.object(lead, "_tick", partial(lead._tick, debounce=0)):
+            self.assertEqual(self.command("listen")["reason"], "signal")
+        self.assertFalse(self.command("status")["listener_running"])
+        self.assertEqual(self.state()["last_seq"], 1)
+        self.tick()
+        self.bridge.send_prompt.assert_called_once()
+
     def test_new_pid_never_crosses_paste_guard_even_for_same_conversation(self):
         self.resume_record("claude")
         self.bind()
         self.db.add("不要重发")
-        def change_pid(*args, guard, **kwargs):
+        def change_pid(*args, guard, enter_guard, **kwargs):
             guard()
             self.fg["pid"] = self.record["owner"]["pid"] = 99
-            guard()
+            enter_guard()
         self.bridge.send_prompt.side_effect = change_pid
         self.assertFalse(self.tick())
         self.assertEqual(lead.badge(self.db.directory), "待核对")
@@ -316,15 +415,81 @@ class LeadTests(unittest.TestCase):
         self.bridge.send_prompt.assert_not_called()
         self.bridge.open_workspace.assert_not_called()
 
+    def managed_send(self, *, atomic=False):
+        self.bind()
+        self.db.add("任务")
+        if atomic:
+            self.bridge.prompt_methods.return_value = {"format", "input"}
+        self.bridge.send_prompt.side_effect = lambda *a, **kw: RexBridge.send_prompt(self.bridge, *a, **kw)
+
+    def test_legacy_enter_allows_own_paste_activity_and_timestamp_change(self):
+        self.managed_send()
+        def write(command, *args, **kwargs):
+            if command == "send":
+                self.record.update(state="working", updated_at="stamp2")
+        self.bridge._run.side_effect = write
+        self.assertTrue(self.tick())
+        self.assertEqual([c.args for c in self.bridge._run.call_args_list],
+                         [("send", "-s", SID, "-b", BID), ("send-key", "-s", SID, "-b", BID, "enter")])
+        self.assertNotIn("inflight", self.state())
+        self.assertEqual(self.state()["last_seq"], 1)
+
+    def test_legacy_disappearance_after_paste_records_reason_no_enter(self):
+        self.managed_send()
+        self.bridge._run.side_effect = lambda *a, **kw: self.view["windows"].clear()
+        self.assertFalse(self.tick())
+        flight = self.command("status")["inflight"]
+        self.assertEqual(flight["stage"], "before_enter")
+        self.assertIn("窗格", flight["reason"])
+        self.assertEqual(self.state()["last_seq"], 0)
+        self.assertFalse(self.tick())
+        self.bridge._run.assert_called_once()
+
+    def test_draft_and_preflight_failure_retry_without_shared_marker(self):
+        self.managed_send(atomic=True)
+        self.bridge.has_draft.return_value = True
+        self.assertTrue(self.tick())
+        self.assertIn("草稿", self.command("status")["last_delivery_error"]["reason"])
+        self.bridge.has_draft.return_value = False
+        self.bridge.block_exists.return_value = False
+        self.assertTrue(self.tick())
+        self.assertNotIn("inflight", self.state())
+        self.assertFalse(list(self.db.directory.parent.glob("lead-*.json")))
+        self.bridge._run.assert_not_called()
+        self.bridge.block_exists.return_value = True
+        self.bridge._run.return_value = '{"bytes_written":0}'
+        self.assertTrue(self.tick())
+        self.assertNotIn("inflight", self.state())
+        self.assertEqual(self.state()["last_seq"], 0)
+        self.db.add("新任务")
+        self.bridge._run.return_value = '{"bytes_written":4096}'
+        self.assertTrue(self.tick())
+        self.assertEqual(self.state()["last_seq"], 2)
+        self.assertEqual(self.bridge._run.call_count, 2)
+        self.assertIn("新任务", self.bridge._run.call_args.kwargs["text"])
+
+    def test_ambiguous_atomic_write_never_falls_back_or_retries(self):
+        self.managed_send(atomic=True)
+        self.bridge._run.side_effect = RexError("Rex input 超时")
+        self.assertFalse(self.tick())
+        self.assertFalse(self.tick())
+        self.assertEqual(self.command("listen")["reason"], "uncertain")
+        self.bridge._run.assert_called_once()
+        state = self.command("status")
+        self.assertEqual(state["status"], "uncertain")
+        self.assertEqual(state["inflight"]["stage"], "input")
+        self.assertIn("超时", state["inflight"]["reason"])
+        self.assertEqual(self.state()["last_seq"], 0)
+
     def test_guard_between_paste_and_enter_and_explicit_recovery(self):
         self.bind()
         self.db.add("安全\x1b[31m提醒\x07")
-        def send(sid, bid, body, submit, guard):
+        def send(sid, bid, body, submit, guard, enter_guard, atomic):
             self.assertNotIn("\x1b", body)
             self.assertNotIn("\x07", body)
             guard()
-            self.record["state"] = "working"
-            guard()
+            self.view["active_window_id"] = self.win["window_id"]
+            enter_guard()
         self.bridge.send_prompt.side_effect = send
         self.assertFalse(self.tick())
         state = self.state()
@@ -430,6 +595,7 @@ class LeadTests(unittest.TestCase):
             result, error = child.communicate(timeout=10)
             self.assertEqual((child.returncode, error), (0, ""))
             self.assertTrue(json.loads(result)["stopped"])
+            self.assertEqual(json.loads(result)["reason"], "unbound")
             self.assertFalse(lead._running(self.db.directory))
         finally:
             if child.poll() is None:

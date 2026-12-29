@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -20,6 +21,10 @@ _SERVER = ("~/Library/Application Support/com.superlogical.rex/"
 
 class RexError(ValueError):
     """A request failed or Rex did not return a usable result."""
+
+
+class PromptNotSent(RexError):
+    """The input operation did not run, or Rex explicitly queued zero bytes."""
 
 
 def find_rex_bin() -> str:
@@ -240,19 +245,73 @@ class RexBridge:
                    for layer in _entries(window, "layers")
                    for block in _entries(layer, "blocks"))
 
-    def send_prompt(self, session_id, block_id, text, *, submit=True, guard=None) -> dict:
+    def prompt_methods(self, session_id, block_id):
         sid, bid = _target(session_id), _target(block_id)
-        if not isinstance(text, str) or not text.strip() or "\0" in text:
-            raise RexError("唤醒文本不能为空或包含 NUL")
-        if not self.block_exists(sid, bid):
-            raise RexError("目标窗格不存在于指定会话")
-        if guard:
-            guard()
-        self._run("send", "-s", sid, "-b", bid, text=text)
-        if submit:
+        info = self._json("block", "inspect", "-s", sid, bid, "--json")
+        if info.get("session_id") != sid or (info.get("block") or {}).get("block_id") != bid:
+            raise RexError("无法确认 Lead 窗格身份")
+        return set((info.get("api") or {}).get("methods") or {})
+
+    def has_draft(self, session_id, block_id):
+        # Limit inspection to the live screen. Never log or persist terminal content.
+        area = {"from": {"tag": "active", "x": 0, "y": 0}}
+        result = self._json("block", "call", "-s", _target(session_id), "-b", _target(block_id),
+                            "format", json.dumps(dict(format="text", area=area, trim=True, unwrap=True)))
+        content = result.get("content")
+        if not isinstance(content, str) or "id" in result:
+            raise RexError("无法完整读取 Lead 输入区")
+        lines = content.rstrip().splitlines()[-12:]
+        for index in reversed(range(len(lines))):
+            match = re.match(r"^\s*([>›❯])\s*(.*)$", lines[index])
+            if not match:
+                continue
+            prompt, value = match.groups()
+            if value.strip():
+                return not (prompt == "›" and value.strip() == "Ask Codex to do anything")
+            # A multiline draft can have an empty first line. Stop at the
+            # composer's bottom border or the blank line above the status bar.
+            for line in lines[index + 1:]:
+                if not line.strip() or line.lstrip().startswith(("──", "━━", "? for shortcuts")):
+                    break
+                return True
+            return False
+        return False
+
+    def send_prompt(self, session_id, block_id, text, *, submit=True, guard=None,
+                    enter_guard=None, atomic=False) -> dict:
+        try:
+            sid, bid = _target(session_id), _target(block_id)
+            if not isinstance(text, str) or not text.strip() or "\0" in text:
+                raise RexError("唤醒文本不能为空或包含 NUL")
+            if not self.block_exists(sid, bid):
+                raise RexError("目标窗格不存在于指定会话")
             if guard:
                 guard()
-            self._run("send-key", "-s", sid, "-b", bid, "enter")
+        except (ValueError, OSError) as exc:
+            raise PromptNotSent(str(exc)) from exc
+
+        if atomic and submit:
+            # One write eliminates the paste/Enter race. Never fall back after
+            # attempting input: a lost response can still mean it was queued.
+            payload = {"parts": [{"paste": text}, {"key": "enter"}]}
+            output = self._run("block", "call", "-s", sid, "-b", bid, "input", "-",
+                               text=json.dumps(payload, ensure_ascii=False))
+            try:
+                reply = json.loads(output)
+            except ValueError as exc:
+                raise RexError("Rex input 回执无效") from exc
+            count = reply.get("bytes_written") if isinstance(reply, dict) else None
+            if type(count) is int and count == 0:
+                raise PromptNotSent("Rex input 未写入任何字节")
+            if type(count) is not int or count < len(text.encode()) + 1:
+                raise RexError("Rex input 未确认完整写入")
+        else:
+            self._run("send", "-s", sid, "-b", bid, text=text)
+            if submit:
+                check = enter_guard or guard
+                if check:
+                    check()
+                self._run("send-key", "-s", sid, "-b", bid, "enter")
         return {"session_id": sid, "block_id": bid, "submitted": bool(submit), "chars": len(text)}
 
     def new_window(self, session_id, label, cwd, argv, focus=False) -> dict:

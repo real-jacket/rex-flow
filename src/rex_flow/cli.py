@@ -82,6 +82,8 @@ def build_parser() -> Parser:
     lead.add_argument("--expect", help="lead status 返回的项目绑定版本 generation")
     lead.add_argument("--confirm", help="已核对的对话指纹或待核对投递 ID")
     lead.add_argument("--outcome", choices=("received", "retry"))
+    done = command("coder-done", "通知 Lead 审核已提交的任务分支，保持当前会话打开")
+    done.add_argument("--summary", default="", help="本轮简短摘要（最多记录 200 字）")
     watch = command("watch-lead", "监听项目事件并唤醒指定的 Rex Lead 窗格")
     watch.add_argument("--session-id", required=True, help="显式指定 Rex 会话")
     watch.add_argument("--lead-block", required=True, help="Lead 窗格完整 ID")
@@ -314,6 +316,8 @@ def run(args: argparse.Namespace):
             if all(value is None for value in fields.values()):
                 raise UsageError("请至少指定一个要更新的字段")
             return db.update(args.task_id, **fields)
+        if cmd == "coder-done":
+            return db.notify_coder_ready(worker_task, token=token, summary=args.summary)
         if cmd == "watch-lead":
             try:
                 return watcher.watch_lead(db, args.session_id, args.lead_block, debounce=args.debounce,

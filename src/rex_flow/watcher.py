@@ -13,7 +13,7 @@ from .config import _check_private
 from .models import STATES, authorize, digest
 from .rex_bridge import RexError
 
-DEFAULT_EVENTS = "created,ready_to_merge,blocked,stalled"
+DEFAULT_EVENTS = "created,coder_ready,ready_to_merge,blocked,stalled"
 
 
 @contextmanager
@@ -55,12 +55,20 @@ def _prompt(repo, items):
     for task, trigger in items:
         triggers.add(trigger)
         line = f"- {_clean(task['task_id'], 24)} [{trigger}] {_clean(task['title'], 80)}"
+        if trigger == "coder_ready":
+            ready = task["coder_ready"]
+            line += " · flow/" + _clean(task["task_id"], 24) + " @ " + _clean(ready["head_sha"][:12], 12)
+            if ready.get("summary"):
+                line += " · " + _clean(ready["summary"], 200)
         if task.get("blocked_reason"):
             line += " · " + _clean(task["blocked_reason"], 56)
         lines.append(line)
     if "created" in triggers:
         lines.append("新排队任务请保留人工设置，按需求和代码用 rex-flow update 补全未指定的 owned_paths、"
                      "ui_scope（--ui-scope）、brief 和依赖，核对门禁后用 rex-flow dispatch 派发。")
+    if "coder_ready" in triggers:
+        lines.append("保留任务 Tab，直接对上述 flow/<task_id> 分支的提交开展独立代码审查与验收，"
+                     "向用户汇报结果，等待用户确认合入。不得跳过任何门禁。")
     if "ready_to_merge" in triggers:
         lines.append("复核候选与验收证据，用 rex-flow request-merge 提请人工确认合入。")
     if triggers & {"blocked", "stalled"}:
@@ -86,8 +94,8 @@ def _options(session_id, lead_block, debounce, poll_timeout, events, consumer, f
     if consumer is not None and not consumer.strip():
         raise InvalidOptions("--consumer 不能为空")
     names = {name.strip() for name in (events.split(",") if isinstance(events, str) else events)}
-    if not names or not names <= STATES | {"created"}:
-        raise InvalidOptions("--events 仅支持 created 和有效任务状态，使用逗号分隔")
+    if not names or not names <= STATES | {"created", "coder_ready"}:
+        raise InvalidOptions("--events 仅支持 created、coder_ready 和有效任务状态，使用逗号分隔")
     return names
 
 
@@ -146,8 +154,8 @@ def _batch(db, cursor, names, debounce, poll_timeout, stop):
         cursor = rows[-1]["seq"]
         for row in rows:
             kind, payload = row["kind"], row["payload"]
-            if kind == "created":
-                trigger = "created"
+            if kind in {"created", "coder_ready"}:
+                trigger = kind
             elif kind in {"state", "state_changed"}:
                 trigger = payload.get("state" if kind == "state" else "new")
                 if trigger not in STATES:
@@ -155,7 +163,7 @@ def _batch(db, cursor, names, debounce, poll_timeout, stop):
             else:
                 continue
             if trigger in names and row["task_id"]:
-                matches[row["task_id"], trigger] = None
+                matches[row["task_id"], trigger] = payload
         if not matches:
             break
         if deadline is None:
@@ -164,12 +172,22 @@ def _batch(db, cursor, names, debounce, poll_timeout, stop):
         if remaining <= 0:
             break
         rows = _wait(db, cursor, remaining, stop)
+    return cursor, count, matches
+
+
+def _current_items(db, matches):
     items = []
-    for tid, trigger in matches:
+    for (tid, trigger), payload in matches.items():
         task = db.task(tid)
-        if task["state"] == ("queued" if trigger == "created" else trigger):
-            items.append((task, trigger))
-    return cursor, count, items
+        expected = {"created": "queued", "coder_ready": "coding"}.get(trigger, trigger)
+        if task["state"] != expected:
+            continue
+        if trigger == "coder_ready":
+            if payload["round"] != task["round"]:
+                continue
+            task["coder_ready"] = payload
+        items.append((task, trigger))
+    return items
 
 
 def watch_lead(db, session_id, lead_block, *, debounce=3.0, events=DEFAULT_EVENTS, from_seq=None,
@@ -190,9 +208,10 @@ def watch_lead(db, session_id, lead_block, *, debounce=3.0, events=DEFAULT_EVENT
             raise RexError("目标窗格不存在于指定会话")
         cursor = _start(db, consumer, from_seq)
         while not stop.is_set():
-            last, count, items = _batch(db, cursor, names, debounce, poll_timeout, stop)
+            last, count, matches = _batch(db, cursor, names, debounce, poll_timeout, stop)
             if stop.is_set():
                 break
+            items = _current_items(db, matches)
             if items:
                 try:
                     if not bridge.block_exists(session_id, lead_block):

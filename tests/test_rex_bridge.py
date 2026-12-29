@@ -44,6 +44,46 @@ class RexBridgeTest(unittest.TestCase):
         self.assertEqual(args[:-1], ["api", "call", "-s", "session:test", method])
         return json.loads(args[-1])
 
+    def test_managed_input_pins_block_and_queues_paste_enter_together(self):
+        sid, bid = "session:test", "block:lead"
+        info = dict(session_id=sid, block=dict(block_id=bid), api=dict(methods={"input": {}, "format": {}}))
+        view = dict(session_id=sid, windows=[dict(layers=[layer("layer:one", bid)])])
+        text = "中文 '测试'"
+        self.runner.side_effect = [reply(info), reply(view), reply(dict(bytes_written=len(text.encode())+1))]
+        self.assertEqual(self.rex.prompt_methods(sid, bid), {"input", "format"})
+        guard, enter = Mock(), Mock()
+        result = self.rex.send_prompt(sid, bid, text, guard=guard, enter_guard=enter, atomic=True)
+        self.assertTrue(result["submitted"])
+        guard.assert_called_once()
+        enter.assert_not_called()
+        self.assertEqual(self.runner.call_count, 3)
+        args, kwargs = self.runner.call_args
+        self.assertEqual(args[0][2:], ["block", "call", "-s", sid, "-b", bid, "input", "-"])
+        self.assertEqual(json.loads(kwargs["input"]), {"parts": [{"paste": text}, {"key": "enter"}]})
+
+    def test_atomic_receipt_distinguishes_zero_from_unknown(self):
+        sid, bid = "session:test", "block:lead"
+        view = dict(session_id=sid, windows=[dict(layers=[layer("layer:one", bid)])])
+        for value in (0, False, None, 2, "0"):
+            self.runner.side_effect = [reply(view), reply(dict(bytes_written=value))]
+            with self.assertRaises(rex.RexError) as exc:
+                self.rex.send_prompt(sid, bid, "中文", atomic=True)
+            self.assertEqual(isinstance(exc.exception, rex.PromptNotSent), type(value) is int and value == 0)
+
+    def test_draft_inspection_uses_live_screen_and_last_prompt(self):
+        for text, draft in (("> 上一条\n回复\n>\n────\n? for shortcuts", False),
+                            ("› Ask Codex to do anything", False), ("› 待发送", True),
+                            ("❯ draft", True), (">用户正在写\n────", True),
+                            (">\n  第二行\n────", True)):
+            self.runner.return_value = reply(dict(content=text))
+            self.assertEqual(self.rex.has_draft("session:test", "block:one"), draft)
+        args = self.args()
+        self.assertEqual(args[:-1], ["block", "call", "-s", "session:test", "-b", "block:one", "format"])
+        self.assertEqual(json.loads(args[-1])["area"]["from"]["tag"], "active")
+        self.runner.return_value = reply(dict(id=42, content=">"))
+        with self.assertRaises(rex.RexError):
+            self.rex.has_draft("session:test", "block:one")
+
     def test_discovery_order_and_non_executable_override(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
             root = Path(tmp)

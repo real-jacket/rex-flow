@@ -2,6 +2,7 @@
 
 import hmac
 import json
+import os
 import secrets
 import sqlite3
 import time
@@ -425,6 +426,31 @@ class Database:
         if not row:
             raise PermissionError("令牌无效或已过期")
         return row["task_id"]
+
+    def notify_coder_ready(self, task_id, *, token, summary=""):
+        """Notify the Lead without sealing the active attempt."""
+        authorize("coder-done")
+        if token != os.environ["REX_FLOW_ATTEMPT_TOKEN"]:
+            raise PermissionError("令牌与当前尝试不匹配")
+        with self.transaction():
+            if self.validate_token("coder", token) != task_id:
+                raise PermissionError("令牌不属于当前任务")
+            task = self.task(task_id)
+            attempt = self._active(task_id)
+            if (task["state"] != "coding" or not attempt or attempt["role"] != "coder"
+                    or attempt["round"] != task["round"]):
+                raise ValueError("仅 coding 状态下的本轮活动 Coder 可通知审核")
+            tree = git_ops.linked_worktree(task["worktree"], self.repo)
+            if git_ops.git(tree, "symbolic-ref", "HEAD") != task["task_ref"]:
+                raise ValueError("工作树当前分支与任务分支不匹配")
+            head_sha = git_ops.git(tree, "rev-parse", "HEAD")
+            if git_ops.git(tree, "status", "--porcelain", "-uall", "--ignore-submodules=none"):
+                raise ValueError("工作树存在未提交的改动，请先 git commit 再通知 Lead")
+            if git_ops.git(tree, "rev-parse", "HEAD") != head_sha:
+                raise ValueError("检查期间 HEAD 已变化，请重新通知")
+            payload = dict(head_sha=head_sha, round=task["round"], summary=summary[:200])
+            self._event(task_id, "coder_ready", **payload)
+            return dict(task_id=task_id, kind="coder_ready", **payload)
 
     def stop_attempt(self, task_id, attempt_id, reason="missing_report", *, blocked=False):
         """Called only once the owner has confirmed that the process has stopped."""

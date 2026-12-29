@@ -14,7 +14,7 @@ from uuid import uuid4
 from . import config, git_ops, lead_target, watcher
 from .db import Database
 from .models import ROLE_PERMISSIONS, authorize, digest
-from .rex_bridge import RexBridge, RexError, _FLOW, _complete
+from .rex_bridge import PromptNotSent, RexBridge, RexError, _FLOW, _complete
 
 LABELS = {"unbound": "未绑定", "offline": "离线", "busy": "忙碌", "online": "在线",
           "waiting": "待就绪", "uncertain": "待核对"}
@@ -128,13 +128,15 @@ def project(repo):
     state = binding(directory)
     target, shared = state.get("target"), _global()
     health = status(state)
-    if health in ("online", "waiting", "busy") and not _running(directory):
+    running = bool(target) and _running(directory)
+    if health in ("online", "waiting", "busy") and not running:
         health = "offline"
     return dict(repo=str(main), branch=branch, registered=registered, pending=count,
                 generation=state.get("generation", "none"), status=health,
                 target=lead_target.public(target) if target else None, scope=state.get("scope"),
                 shared=lead_target.public(shared) if shared else None, layout=state.get("layout"),
-                inflight=state.get("inflight"))
+                listener_running=running, last_listener_error=state.get("last_listener_error"),
+                inflight=state.get("inflight"), last_delivery_error=state.get("last_delivery_error"))
 
 
 def _save(db, state):
@@ -193,10 +195,6 @@ def _deliver(db, state, bridge, last, items, stop):
         if health != "online" or previous.get("stamp") == stamp or previous.get("inflight"):
             return "waiting" if health == "waiting" else "busy"
 
-        def guard():
-            if stop.is_set() or lead_target.check(bridge, target) != ("online", stamp):
-                raise RexError("Lead 正在输入或状态已改变")
-
         sid, bid = target["session_id"], target["block_id"]
         if (config.load_config(db.repo)["target_ref"] != state["branch"]
                 or not all(str(p).isprintable() for p in (_FLOW, root, db.repo))
@@ -206,16 +204,54 @@ def _deliver(db, state, bridge, last, items, stop):
         prompt[1] = ("使用 REX_FLOW_ROLE=lead REX_FLOW_STATE_DIR=" + shlex.quote(str(root))
                      + " " + shlex.quote(str(_FLOW)) + " --repo " + shlex.quote(str(db.repo)) + "，派发分组 "
                      + watcher._clean(sid, 96) + "。不得自行批准设计、验收或合入。")
-        flight = dict(id=uuid4().hex, last_seq=last, tasks=[t["task_id"] for t, _ in items])
-        state["inflight"] = flight
-        _save(db, state)
-        _write(marker, dict(inflight=flight["id"], stamp=stamp))
-        # A crash anywhere between paste and Enter requires human reconciliation.
-        reply = bridge.send_prompt(sid, bid, " ".join(prompt), submit=True, guard=guard)
-        if not reply or reply.get("submitted") is not True:
-            raise RexError("Rex 未确认提交")
-        _write(marker, dict(stamp=stamp))
-        del state["inflight"]
+        flight = dict(id=uuid4().hex, last_seq=last, tasks=[t["task_id"] for t, _ in items],
+                      stage="preflight", started_at=time.time())
+
+        def guard():
+            if stop.is_set() or lead_target.check(bridge, target) != ("online", stamp):
+                raise RexError("发送前 Lead 不再空闲、状态已变化或监听正在停止")
+            if "format" in methods and bridge.has_draft(sid, bid):
+                raise RexError("Lead 输入区有未提交草稿，等待清空")
+            if stop.is_set():
+                raise RexError("监听正在停止")
+            # Arm both records only after all read-only checks, just before writing.
+            flight["stage"] = "input" if atomic else "paste"
+            state["inflight"] = flight
+            _save(db, state)
+            _write(marker, dict(inflight=flight["id"], stamp=stamp))
+
+        def enter_guard():
+            # Legacy Rex: the paste itself may have changed updated_at or
+            # switched the agent to working. Still pin the exact process.
+            flight["stage"] = "before_enter"
+            _save(db, state)
+            lead_target.check(bridge, target, after_paste=True)
+            if stop.is_set():
+                raise RexError("粘贴后监听正在停止，未按 Enter")
+            flight["stage"] = "enter"
+
+        try:
+            methods = bridge.prompt_methods(sid, bid)
+            atomic = "input" in methods
+            reply = bridge.send_prompt(sid, bid, " ".join(prompt), submit=True, guard=guard,
+                                       enter_guard=enter_guard, atomic=atomic)
+            if not reply or reply.get("submitted") is not True:
+                flight["stage"] = "receipt"
+                raise RexError("Rex 未确认提交")
+            _write(marker, dict(stamp=stamp))
+        except (ValueError, OSError) as exc:
+            flight.update(reason=watcher._clean(exc, 200), failed_at=time.time())
+            state["last_delivery_error"] = flight
+            if isinstance(exc, PromptNotSent) or flight["stage"] == "preflight":
+                # No input reached Rex. Keep the cursor and the previous idle
+                # receipt so the next tick can retry without a manual resolve.
+                if state.pop("inflight", None):
+                    _write(marker, previous)
+                return "waiting"
+            state["inflight"] = flight
+            return "uncertain"
+        state.pop("inflight", None)
+        state.pop("last_delivery_error", None)
         state.update(last_seq=last, pending=[])
         return "busy"
 
@@ -226,21 +262,17 @@ def _tick(db, bridge, stop, *, debounce=3):
         return False
     _match(db, before)
     cursor = before["last_seq"]
-    last, _, items = watcher._batch(db, cursor, _EVENTS, debounce, 0, stop)
+    last, _, matches = watcher._batch(db, cursor, _EVENTS, debounce, 0, stop)
     with watcher.exclusive(db.directory / "lead.lock", wait=True):
         state = binding(db.directory)
         if stop.is_set() or state.get("generation") != before["generation"]:
             return True
-        matches = {t["task_id"]: trigger for t, trigger in items}
         for tid in state["pending"]:
             current = db.task(tid)["state"]
             if current == "queued" or current in _EVENTS:
-                matches[tid] = "created" if current == "queued" else current
-        batch = []
-        for tid, trigger in matches.items():
-            task = db.task(tid)
-            if task["state"] == ("queued" if trigger == "created" else trigger):
-                batch.append((task, trigger))
+                trigger = "created" if current == "queued" else current
+                matches[tid, trigger] = None
+        batch = watcher._current_items(db, matches)
         try:
             actual, health, _ = lead_target.reconnect(bridge, state["target"])
             if _delivery_key(actual) != _delivery_key(state["target"]):
@@ -253,9 +285,10 @@ def _tick(db, bridge, stop, *, debounce=3):
                 health = _deliver(db, state, bridge, last, batch, stop)
             else:
                 state.update(last_seq=last, pending=[])
-        except (ValueError, OSError):
+        except (ValueError, OSError) as exc:
             # Never erase a durable inflight record after an ambiguous request.
             state = binding(db.directory)
+            state["last_listener_error"] = dict(reason=watcher._clean(exc, 200), failed_at=time.time())
             health = "offline"
         state.update(status=health, heartbeat=time.time())
         _save(db, state)
@@ -264,9 +297,17 @@ def _tick(db, bridge, stop, *, debounce=3):
 
 def listen(db, bridge):
     with watcher.exclusive(db.directory / "listener.lock"), watcher._stop_signals() as stop:
-        while not stop.is_set() and _tick(db, bridge, stop):
+        while not stop.is_set():
+            if not _tick(db, bridge, stop):
+                state = binding(db.directory)
+                if not state.get("target"):
+                    return {"stopped": True, "reason": "unbound"}
+                if state.get("inflight"):
+                    return {"stopped": True, "reason": "uncertain"}
+                # Offline is not a receipt. Keep the lock and cursor, then
+                # revalidate the complete binding before attempting any input.
             stop.wait(2)
-    return {"stopped": True}
+    return {"stopped": True, "reason": "signal"}
 
 
 def _running(directory):

@@ -51,7 +51,9 @@ def write_immutable_brief(project_dir, task, round_no, extra_context):
     text = (f"# {tid} · {task['title']}\n\n{task.get('brief', '')}\n\n"
             f"任务边界\n{canonical_json(scope)}\n\n本轮上下文\n{canonical_json(extra_context)}\n\n"
             f"{guidance}只修改本任务工作树内的授权文件，完成后在任务分支本地提交。"
-            "不要推送、合并、批准或更改调度器状态。\n")
+            "不要推送、合并、批准或更改调度器状态。\n"
+            '每轮在任务工作树完成验证并本地提交后，运行 rex-flow coder-done --summary "<简短摘要>" '
+            "通知 Lead 审核。保持当前会话打开不退出，等待进一步微调指令或最终合并后关闭。\n")
     return _immutable(directory / f"{tid}-v{round_no}.md", text)
 
 
@@ -162,6 +164,7 @@ def run_coder_attempt(db, task_id, attempt, command, *, runner=None, coder_check
         run = db.directory / "runs" / row["attempt_id"]
         run.mkdir(mode=0o700)
         env = _env("coder", attempt["token"], run)
+        env["REX_FLOW_STATE_DIR"] = str(db.directory.parent)
         if (git_ops.linked_worktree(tree, db.repo) != tree
                 or git_ops.git(tree, "symbolic-ref", "HEAD") != task["task_ref"]
                 or git_ops.git(tree, "rev-parse", "HEAD") != row["start_sha"]

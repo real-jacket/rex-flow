@@ -102,15 +102,33 @@ def _conversation(bridge, target, process):
     return digest([agent, thread.lower()])
 
 
-def inspect(bridge, sid, bid):
+def _rotated_agy(process, bound, instance):
+    """An agy update renames the live executable. Only follow a pinned process."""
+    if (not bound or bound["agent"] != "agy" or not instance
+            or instance != bound.get("instance_id") or process["pid"] != bound["pid"]):
+        return False
+    original = Path(bound["path"])
+    live = Path(process.get("path") or "")
+    if (original.name != "agy" or live.parent != original.parent
+            or not re.fullmatch(r"agy\.[0-9]+\.old", live.name)
+            or live.name != process.get("name") or live.is_symlink() or not live.is_file()):
+        return False
+    info = live.stat()
+    return (info.st_uid in (0, os.getuid()) and not info.st_mode & 0o022 and os.access(live, os.X_OK)
+            and _agent({"path": str(original)}) == "agy")
+
+
+def inspect(bridge, sid, bid, *, after_paste=False, bound=None):
     win, block, process, cwd, focused, instance = locate(bridge, sid, bid)
     pid = process.get("pid")
     if (type(pid) is not int or pid <= 0 or cwd.is_relative_to(state_root())
             or str(win.get("label", "")).startswith("↪ ") or str(block.get("label", "")).startswith("↪ ")):
         raise RexError("不能绑定任务执行窗格")
-    agent = _agent(process)
+    rotated = _rotated_agy(process, bound, instance)
+    agent = "agy" if rotated else _agent(process)
     target = dict(session_id=sid, block_id=bid, window_id=_id(win.get("window_id"), "window"),
-                  host_id=block["host_id"], pid=pid, path=process["path"], agent=agent, cwd=str(cwd))
+                  host_id=block["host_id"], pid=pid, path=bound["path"] if rotated else process["path"],
+                  agent=agent, cwd=str(cwd))
     if isinstance(instance, str) and instance:
         target["instance_id"] = instance
         if thread := _conversation(bridge, target, process):
@@ -123,6 +141,8 @@ def inspect(bridge, sid, bid):
     record = owned[0] if len(owned) == 1 else {}
     stamp = record.get("updated_at")
     state = "waiting"
+    if after_paste and (focused or record.get("state") == "blocked"):
+        raise RexError("粘贴后 Lead 获得焦点或正在等待确认，未按 Enter")
     if record.get("state") in ("working", "blocked") or focused:
         state = "busy"
     elif record.get("state") in ("idle", "done") and stamp:
@@ -143,14 +163,15 @@ def same_conversation(target, actual):
 
 
 def reconnect(bridge, target):
-    actual, state, stamp = inspect(bridge, target["session_id"], target["block_id"])
+    actual, state, stamp = inspect(bridge, target["session_id"], target["block_id"], bound=target)
     if not same_conversation(target, actual):
         raise RexError("Lead 的进程、目录或窗格已变化，请重新确认")
     return actual, state, stamp
 
 
-def check(bridge, target):
-    actual, state, stamp = reconnect(bridge, target)
+def check(bridge, target, *, after_paste=False):
+    actual, state, stamp = inspect(bridge, target["session_id"], target["block_id"],
+                                   after_paste=after_paste, bound=target)
     if actual != target:
         raise RexError("Lead 正在切换进程，请等候身份核对")
     return state, stamp
